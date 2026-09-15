@@ -142,7 +142,7 @@ bool ScriptedInvoker::Invoke(const CallArgs& args, cell_t* result) {
                 uint32_t nbytes = sizeof(int64_t);
                 if ((addr = context_->heapAllocEx(nbytes, &params[i])) == nullptr)
                     return false;
-                *reinterpret_cast<int64_t*>(addr) = *reinterpret_cast<int64_t*>(arg.u.addr);
+                *reinterpret_cast<int64_t*>(addr) = arg.u.i64;
                 break;
             }
             case CallArgs::ARG_ARRAY: {
