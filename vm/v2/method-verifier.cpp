@@ -1163,39 +1163,44 @@ static inline bool IsPodType(const TypeDesc* type) {
     }
 }
 
+const TypeDesc* MethodVerifier::ComputeJoinType(const TypeDesc* t1, const TypeDesc* t2) {
+    if (t1 == t2)
+        return t1;
+
+    if (t1->kind() == TypeKind::Null || t2->kind() == TypeKind::Null) {
+        const TypeDesc* other_t = (t1->kind() == TypeKind::Null) ? t2 : t1;
+        if (other_t->kind() == TypeKind::Null)
+            return t1;
+        if (other_t->IsHeapItem())
+            return other_t;
+        return nullptr;
+    }
+
+    if (IsPodType(t1) && IsPodType(t2)) {
+        if (t1->slot_size() != sizeof(cell_t) || t2->slot_size() != sizeof(cell_t))
+            return nullptr;
+        return any_type();
+    }
+
+    if (t1->IsCompositeValue() || t2->IsCompositeValue())
+        return nullptr;
+
+    if (t1->IsArrayish() && t2->IsArrayish() && t1->array_elt() == t2->array_elt())
+        return rt_->GetArrayType(t1->array_elt());
+
+    return nullptr;
+}
+
 bool MethodVerifier::verifyJoin(VerifyData* first, VerifyData* other) {
     if (first->stack.size() != other->stack.size()) {
         return reportError(SP_ERROR_INSTRUCTION_PARAM);
     }
 
     for (size_t i = 0; i < first->stack.size(); i++) {
-        const TypeDesc* t1 = first->stack[i];
-        const TypeDesc* t2 = other->stack[i];
-
-        if (t1 == t2)
-            continue;
-
-        if (t1->kind() == TypeKind::Null || t2->kind() == TypeKind::Null) {
-            const TypeDesc* other_t = (t1->kind() == TypeKind::Null) ? t2 : t1;
-            if (other_t->kind() == TypeKind::Null) {
-                // both null — no change
-            } else if (other_t->IsHeapItem()) {
-                first->stack[i] = other_t;
-            } else {
-                return reportError(SP_ERROR_INSTRUCTION_PARAM);
-            }
-        } else if (IsPodType(t1) && IsPodType(t2)) {
-            if (t1->slot_size() != t2->slot_size())
-                return reportError(SP_ERROR_INSTRUCTION_PARAM);
-
-            first->stack[i] = any_type();
-        } else if (t1->IsCompositeValue() || t2->IsCompositeValue()) {
+        const TypeDesc* joined = ComputeJoinType(first->stack[i], other->stack[i]);
+        if (!joined)
             return reportError(SP_ERROR_INSTRUCTION_PARAM);
-        } else if (t1->IsArrayish() && t2->IsArrayish() && t1->array_elt() == t2->array_elt()) {
-            first->stack[i] = rt_->GetArrayType(t1->array_elt());
-        } else {
-            return reportError(SP_ERROR_INSTRUCTION_PARAM);
-        }
+        first->stack[i] = joined;
     }
 
     return true;

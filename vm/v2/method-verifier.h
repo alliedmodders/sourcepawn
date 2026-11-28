@@ -114,6 +114,7 @@ class MethodVerifier final
 
     bool handleJoins();
     bool mergeTracker(Block* block, VerifyData* other);
+    const TypeDesc* ComputeJoinType(const TypeDesc* t1, const TypeDesc* t2);
     bool verifyJoin(VerifyData* first, VerifyData* other);
     bool verifyJoins(Block* block);
     bool pushStack(const TypeDesc* type);
