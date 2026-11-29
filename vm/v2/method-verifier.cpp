@@ -723,6 +723,13 @@ MethodVerifier::verifyOp(OPCODE op) {
             if (is_ctor != (op == OP_NEWOBJ))
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
 
+            if (is_ctor) {
+                if (raw_method->flags & kRttiMethod_Native)
+                    return reportError(SP_ERROR_INSTRUCTION_PARAM);
+                if (arg_count == 0)
+                    return reportError(SP_ERROR_INSTRUCTION_PARAM);
+            }
+
             // For NEWOBJ the VM supplies |this|, so the operand stack only
             // carries the explicit constructor arguments.
             if (is_ctor)
@@ -744,7 +751,19 @@ MethodVerifier::verifyOp(OPCODE op) {
             const TypeDesc* return_td;
             if (is_ctor) {
                 auto classdef = smx_->FindClassdefForMethod(method_index);
-                return_td = rt_->GetClassdefType(classdef);
+                if (!classdef || (classdef->flags & kClassType_Mask) != kClassType_Class)
+                    return reportError(SP_ERROR_INSTRUCTION_PARAM);
+                auto this_td = rt_->GetClassdefType(classdef);
+                if (!this_td)
+                    return false;
+                // newobj constructors return void, and take |this| as an
+                // implicit first argument.
+                if (sig->return_type()->kind() != TypeKind::Void ||
+                    sig->args().empty() || sig->args()[0] != this_td)
+                {
+                    return reportError(SP_ERROR_INSTRUCTION_PARAM);
+                }
+                return_td = this_td;
             } else {
                 return_td = sig->return_type();
             }
@@ -1484,6 +1503,8 @@ bool MethodVerifier::verifyCallArguments(const smx_rtti_method* method, const Ty
     uint32_t expected_argc = sig->expected_argc();
     uint32_t first_arg = 0;
     if (is_ctor) {
+        if (expected_argc == 0)
+            return reportError(SP_ERROR_INSTRUCTION_PARAM);
         expected_argc--;
         first_arg = 1;
     }
