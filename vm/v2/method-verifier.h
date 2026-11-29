@@ -123,6 +123,7 @@ class MethodVerifier final
     bool checkCell(const TypeDesc* td);
     bool popIntOrFloat();
     bool checkIntOrFloat(const TypeDesc* td);
+    bool checkInt(const TypeDesc* td);
     bool popInt32();
     bool popStack(uint32_t num_operands);
     bool pushHeap(uint32_t num_cells);
