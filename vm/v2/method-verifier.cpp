@@ -1616,6 +1616,53 @@ bool MethodVerifier::verifyLocalSlots() {
    return true;
 }
 
+static bool IsCell32Pod(const TypeDesc* td) {
+    switch (td->kind()) {
+        case TypeKind::Bool:
+        case TypeKind::Int32:
+        case TypeKind::Float32:
+        case TypeKind::Any:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static bool IsCompatiblePodArrayElts(const TypeDesc* dest_elt, const TypeDesc* src_elt) {
+    if (dest_elt == src_elt)
+        return true;
+    if (dest_elt->kind() == TypeKind::Any)
+        return IsCell32Pod(src_elt);
+    if (src_elt->kind() == TypeKind::Any)
+        return IsCell32Pod(dest_elt);
+    return false;
+}
+
+static bool ArrayStoreShapesMatch(const TypeDesc* dest, const TypeDesc* src) {
+    for (;;) {
+        const TypeDesc* dest_elt = dest->array_elt();
+        const TypeDesc* src_elt = src->array_elt();
+        if (dest_elt == src_elt)
+            return true;
+        if (!dest_elt->IsArrayish() || !src_elt->IsArrayish()) {
+            if (dest_elt->IsArrayish() != src_elt->IsArrayish())
+                return false;
+            return IsCompatiblePodArrayElts(dest_elt, src_elt);
+        }
+        if (src_elt->kind() != TypeKind::Array && src_elt->kind() != TypeKind::FixedArray)
+            return false;
+        if (dest_elt->kind() == TypeKind::FixedArray) {
+            if (src_elt->kind() != TypeKind::FixedArray ||
+                dest_elt->array_size() != src_elt->array_size())
+            {
+                return false;
+            }
+        }
+        dest = dest_elt;
+        src = src_elt;
+    }
+}
+
 bool MethodVerifier::ValidateStore(const TypeDesc* dest, const TypeDesc* src, StoreContext ctx) {
     if (dest->IsCompositeValue() && ctx == StoreContext::Store)
         return reportError(SP_ERROR_INVALID_INSTRUCTION);
@@ -1640,12 +1687,14 @@ bool MethodVerifier::ValidateStore(const TypeDesc* dest, const TypeDesc* src, St
             } else if (src->kind() != TypeKind::Array && src->kind() != TypeKind::FixedArray) {
                 return reportError(SP_ERROR_INVALID_INSTRUCTION);
             }
-            if (dest->array_elt() != src->array_elt())
-                return ValidateStore(dest->array_elt(), src->array_elt(), ctx);
+            if (!ArrayStoreShapesMatch(dest, src))
+                return reportError(SP_ERROR_INVALID_INSTRUCTION);
             return true;
         }
         case TypeKind::FixedArray: {
-            if (dest != src)
+            if (src->kind() != TypeKind::FixedArray || dest->array_size() != src->array_size())
+                return reportError(SP_ERROR_INVALID_INSTRUCTION);
+            if (!ArrayStoreShapesMatch(dest, src))
                 return reportError(SP_ERROR_INVALID_INSTRUCTION);
             return true;
         }
