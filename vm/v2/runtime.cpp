@@ -1033,6 +1033,10 @@ const TypeDesc* Runtime::LoadFunctionSignature(FastRtti& parser, bool is_native)
         ReportError("invalid function signature");
         return nullptr;
     }
+    if (expected_argc > SP_MAX_CALL_ARGUMENTS) {
+        ReportError("invalid function signature");
+        return nullptr;
+    }
 
     uint8_t variadic;
     if (!parser.GetByte(&variadic)) {

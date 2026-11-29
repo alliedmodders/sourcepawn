@@ -1534,51 +1534,24 @@ bool MethodVerifier::verifyLocalSlots() {
     if (!method_)
         return reportError(SP_ERROR_FILE_FORMAT);
 
-    // :TODO: replace with function TypeDesc
-    auto parser = rt_->image()->GetTypeParser(method_->signature);
-    if (!parser.ReadFunctionSignatureArgCount(&arg_count_))
-        return reportError(SP_ERROR_FILE_FORMAT);
-    if (!verifyParamCount(arg_count_))
+    // Parse the signature through the shared loader used by all OP_CALL*,
+    // OP_CALLI, and cb::kFunctionPtr sites, so argument/return shapes are
+    // validated identically everywhere.
+    const TypeDesc* sig = rt_->LoadMethodSignature(method_index_);
+    if (!sig)
         return false;
 
-    uint8_t variadic;
-    if (!parser.GetByte(&variadic))
-        return reportError(SP_ERROR_FILE_FORMAT);
-    is_variadic_ = (variadic == cb::kLegacyVariadic);
-    if (is_variadic_)
-        parser.NextByte();
-
-    // Read return type
-    uint8_t type_byte;
-    if (!parser.GetByte(&type_byte))
-        return reportError(SP_ERROR_FILE_FORMAT);
-    if (type_byte == cb::kVoid) {
-        parser.NextByte();
-        return_type_ = rt_->GetPrimitiveType(TypeKind::Void);
-    } else {
-        return_type_ = rt_->LoadType(parser);
-        if (!return_type_)
-            return reportError(SP_ERROR_FILE_FORMAT);
-    }
-
-    uint32_t formal_argc = arg_count_;
-    if (is_variadic_)
-        arg_count_++;
-
+    return_type_ = sig->return_type();
+    is_variadic_ = sig->is_variadic();
+    arg_count_ = static_cast<uint32_t>(sig->args().size());
     arg_types_ = ke::FixedArray<const TypeDesc*>(arg_count_);
-    for (uint32_t i = 0; i < formal_argc; i++) {
-        auto td = rt_->LoadArgType(parser);
-        if (!td)
-            return reportError(SP_ERROR_FILE_FORMAT);
-        arg_types_[i] = td;
-    }
-    if (is_variadic_)
-        arg_types_[formal_argc] = rt_->GetPrimitiveType(TypeKind::LegacyVarArgs);
+    for (uint32_t i = 0; i < arg_count_; i++)
+        arg_types_[i] = sig->args()[i];
 
     if (!method_->locals)
         return true;
 
-    parser = rt_->image()->GetTypeParser(method_->locals);
+    auto parser = rt_->image()->GetTypeParser(method_->locals);
 
     // Check for closure upvar slots before local slots.
     {
