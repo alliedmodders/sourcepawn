@@ -2699,8 +2699,14 @@ ir::Value* Semantics::ProcessArgument(CallExpr* call, FunctionType* ft, QualType
             ReportInvalidNativeArgument(arg, *arg_type);
     }
 
-    if (formal)
+    if (formal) {
         arg = CoerceNull(arg, *formal);
+    } else if (arg_type->isNull()) {
+        // Encode nulls in legacy variadic arguments to a 0, to avoid RTTI
+        // weirdness (the null would get stashed in a local to pass as byref,
+        // and the local would get type TopObject which is otherwise unused.
+        arg = new ir::Constant(arg->pn(), ConstVal(types_->type_int(), 0));
+    }
     return arg;
 }
 
@@ -3380,6 +3386,11 @@ bool Semantics::CheckFunctionDeclImpl(FunctionDecl* info) {
         auto rt = info->return_type();
         if ((rt->isArray() || rt->isEnumStruct()) && !CheckNativeCompoundReturn(info))
             return false;
+
+        if (rt->isHeapItem() || !rt->isAllowedInNativeCall()) {
+            ReportInvalidNativeArgument(info, rt);
+            return false;
+        }
 
         for (const auto& arg : info->args()) {
             if (arg->type() && !arg->type()->isAllowedInNativeCall())
