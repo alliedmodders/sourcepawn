@@ -1,0 +1,1 @@
+(16) : error 460: cannot use view_as to cast type 'intptr[8]' to type 'int[8]'

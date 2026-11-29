@@ -28,11 +28,9 @@ namespace cc {
 static bool AreSliceElementsCompatible(Type* t1, Type* t2) {
     if (t1 == t2)
         return true;
-    auto size1 = t1->maybe_lit_size();
-    auto size2 = t2->maybe_lit_size();
-    if (size1 && size2)
-        return *size1 == *size2;
-    return false;
+    int s1 = t1->podLoadSize();
+    int s2 = t2->podLoadSize();
+    return s1 == s2 && (s1 == 1 || s1 == 4);
 }
 
 // Don't allow implicit slices for the new int8 and int16 types. We allow
@@ -1539,11 +1537,6 @@ ir::Value* Semantics::CheckCastExpr(CastExpr* expr, QualType target) {
             return nullptr;
         }
     }
-    if (actual_array && from_type->isInt64()) {
-        report(expr, 460) << actual_array << to_array_type;
-        return nullptr;
-    }
-
     if (actual_array)
         to_type = to_array_type;
 
