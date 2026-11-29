@@ -717,7 +717,7 @@ MethodVerifier::verifyOp(OPCODE op) {
             if (op == OP_CALLN || op == OP_CALLVA)
                 arg_count = (uint8_t)read<uint8_t>();
             else
-                arg_count = (uint8_t)sig->expected_argc();
+                arg_count = sig->expected_argc();
 
             bool is_ctor = (raw_method->flags & kRttiMethod_Ctor) == kRttiMethod_Ctor;
             if (is_ctor != (op == OP_NEWOBJ))
@@ -727,6 +727,9 @@ MethodVerifier::verifyOp(OPCODE op) {
             // carries the explicit constructor arguments.
             if (is_ctor)
                 arg_count--;
+
+            if (!verifyParamCount(arg_count))
+                return false;
 
             if (!verifyCallArguments(raw_method, sig, arg_count))
                 return false;
@@ -929,6 +932,8 @@ MethodVerifier::verifyOp(OPCODE op) {
             const TypeDesc* sig = fn->fn_signature();
 
             uint32_t expected_argc = sig->expected_argc();
+            if (!verifyParamCount(expected_argc))
+                return false;
 
             VerifyData* v = block_->data<VerifyData>();
             if (v->stack.size() < expected_argc)
@@ -1466,10 +1471,9 @@ MethodVerifier::verifyDimensionCount(cell_t ndims) {
 }
 
 bool
-MethodVerifier::verifyParamCount(cell_t nparams) {
-    if (nparams < 0 || nparams > SP_MAX_CALL_ARGUMENTS) {
+MethodVerifier::verifyParamCount(uint32_t nparams) {
+    if (nparams > SP_MAX_CALL_ARGUMENTS)
         return reportError(SP_ERROR_INSTRUCTION_PARAM);
-    }
     return true;
 }
 
@@ -1534,6 +1538,8 @@ bool MethodVerifier::verifyLocalSlots() {
     auto parser = rt_->image()->GetTypeParser(method_->signature);
     if (!parser.ReadFunctionSignatureArgCount(&arg_count_))
         return reportError(SP_ERROR_FILE_FORMAT);
+    if (!verifyParamCount(arg_count_))
+        return false;
 
     uint8_t variadic;
     if (!parser.GetByte(&variadic))
