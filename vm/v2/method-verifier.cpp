@@ -448,7 +448,7 @@ MethodVerifier::verifyOp(OPCODE op) {
             const TypeDesc* td;
             if (!popStack(&td))
                 return false;
-            if (!checkCell(td) && !td->IsInt64() && !td->IsIntPtr())
+            if (!checkInt(td) && !td->IsInt64() && !td->IsIntPtr())
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
             return pushStack(cell_type());
         }
@@ -457,7 +457,7 @@ MethodVerifier::verifyOp(OPCODE op) {
             const TypeDesc* td;
             if (!popStack(&td))
                 return false;
-            if (!checkCell(td) && !td->IsInt64() && !td->IsIntPtr())
+            if (!checkInt(td) && !td->IsInt64() && !td->IsIntPtr())
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
             return pushStack(cell_type());
         }
@@ -538,7 +538,7 @@ MethodVerifier::verifyOp(OPCODE op) {
             const TypeDesc* td;
             if (!popStack(&td))
                 return false;
-            if (!checkCell(td) && !td->IsIntPtr())
+            if (!checkInt(td) && !td->IsInt64() && !td->IsIntPtr())
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
             return pushStack(int64_type());
         }
@@ -547,7 +547,7 @@ MethodVerifier::verifyOp(OPCODE op) {
             const TypeDesc* td;
             if (!popStack(&td))
                 return false;
-            if (!checkCell(td) && !td->IsInt64())
+            if (!checkInt(td) && !td->IsInt64() && !td->IsIntPtr())
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
             return pushStack(intptr_type());
         }
@@ -904,7 +904,7 @@ MethodVerifier::verifyOp(OPCODE op) {
                 return false;
             if (td->kind() != TypeKind::Function)
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
-            if (!popCell())
+            if (!popInt32())
                 return false;
             return pushStack(td);
         }
@@ -1328,6 +1328,9 @@ bool MethodVerifier::checkCell(const TypeDesc* td) {
     switch (td->kind()) {
         case TypeKind::Void:
         case TypeKind::Int64:
+        case TypeKind::Float64:
+        case TypeKind::IntPtr:
+        case TypeKind::Reference:
             return false;
         default:
             return true;
@@ -1339,6 +1342,20 @@ bool MethodVerifier::checkIntOrFloat(const TypeDesc* td) {
         case TypeKind::Bool:
         case TypeKind::Int32:
         case TypeKind::Float32:
+        case TypeKind::Char8:
+        case TypeKind::Int8:
+        case TypeKind::Int16:
+        case TypeKind::Any:
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool MethodVerifier::checkInt(const TypeDesc* td) {
+    switch (td->kind()) {
+        case TypeKind::Bool:
+        case TypeKind::Int32:
         case TypeKind::Char8:
         case TypeKind::Int8:
         case TypeKind::Int16:
