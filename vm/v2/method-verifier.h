@@ -72,7 +72,7 @@ class MethodVerifier final
     }
     const TypeDesc* verifyGlobalIndex(uint16_t index);
     bool verifyJumpOffset(cell_t offset);
-    bool verifyParamCount(cell_t nparams);
+    bool verifyParamCount(uint32_t nparams);
     bool verifyDimensionCount(cell_t ndims);
     bool verifyCallArguments(const smx_rtti_method* method, const TypeDesc* sig,
                              uint32_t arg_count);
