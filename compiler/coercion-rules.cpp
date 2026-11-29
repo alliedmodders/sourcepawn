@@ -171,13 +171,13 @@ ConversionKind FindArrayConversion(ArrayType* from, ArrayType* to, CvtContext wh
             return ConversionKind::Illegal;
 
         if (to_iter->inner()->isAny()) {
-            if (from_iter->inner()->maybe_lit_size().value_or(0) != 4)
+            if (from_iter->inner()->podLoadSize() != 4)
                 return ConversionKind::Illegal;
             return ConversionKind::Trivial;
         }
 
         if (from_iter->inner()->isAny()) {
-            if (to_iter->inner()->maybe_lit_size().value_or(0) != 4)
+            if (to_iter->inner()->podLoadSize() != 4)
                 return ConversionKind::Illegal;
             return ConversionKind::Trivial;
         }
