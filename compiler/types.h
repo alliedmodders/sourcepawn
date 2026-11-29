@@ -482,6 +482,7 @@ class Type : public PoolObject
     }
     void setObject() {
         assert(kind_ == TypeKind::Object);
+        allowed_in_native_call_ = false;
     }
     void setEnumStruct(EnumStructDecl* decl) {
         assert(kind_ == TypeKind::EnumStruct);
@@ -505,6 +506,7 @@ class Type : public PoolObject
         assert(!inner->isReference());
         assert(kind_ == TypeKind::Reference);
         inner_type_ = inner;
+        allowed_in_native_call_ = inner->isAllowedInNativeCall();
     }
 
     void resetPtr();

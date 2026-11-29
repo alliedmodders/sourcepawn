@@ -1038,6 +1038,16 @@ const TypeDesc* Runtime::LoadClosureType(uint32_t method_index) {
     return env_->types()->GetClosure(signature, upvar_types);
 }
 
+static bool IsAllowedInNativeCall(const TypeDesc* td) {
+    while (td->IsArrayish())
+        td = td->array_elt();
+    if (td->IsHeapItem())
+        return false;
+    if (td->IsReference() && td->ref_type()->IsHeapItem())
+        return false;
+    return true;
+}
+
 const TypeDesc* Runtime::LoadFunctionSignature(FastRtti& parser, bool is_native) {
     uint32_t expected_argc;
     if (!parser.ReadFunctionSignatureArgCount(&expected_argc)) {
@@ -1078,6 +1088,12 @@ const TypeDesc* Runtime::LoadFunctionSignature(FastRtti& parser, bool is_native)
             ReportErrorNumber(SP_ERROR_RTTI);
             return nullptr;
         }
+
+        // Not supported until natives have RTTI.
+        if (is_native && return_type->IsHeapItem()) {
+            ReportErrorNumber(SP_ERROR_RTTI);
+            return nullptr;
+        }
     } else {
         parser.NextByte();
         return_type = GetPrimitiveType(TypeKind::Void);
@@ -1088,6 +1104,10 @@ const TypeDesc* Runtime::LoadFunctionSignature(FastRtti& parser, bool is_native)
         const TypeDesc* arg = LoadArgType(parser);
         if (!arg)
             return nullptr;
+        if (is_native && !IsAllowedInNativeCall(arg)) {
+            ReportErrorNumber(SP_ERROR_RTTI);
+            return nullptr;
+        }
         args.push_back(arg);
     }
 
