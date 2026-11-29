@@ -1206,14 +1206,7 @@ bool MethodVerifier::verifyJoin(VerifyData* first, VerifyData* other) {
     return true;
 }
 
-bool
-MethodVerifier::mergeTracker(Block* block, VerifyData* other) {
-    VerifyData* join = block->data<VerifyData>();
-    return verifyJoin(join, other);
-}
-
-bool
-MethodVerifier::handleJoins() {
+bool MethodVerifier::handleJoins() {
     if (block_->predecessors().empty())
         return true;
 
@@ -1237,19 +1230,19 @@ MethodVerifier::handleJoins() {
             VerifyData* data = block_->data<VerifyData>();
             *data = *pred_data;
 
-            // Save the entry state.
-            data->entry = std::make_unique<VerifyData>(*pred_data);
-
             found_pred = true;
             continue;
         }
 
-        if (!mergeTracker(block_, pred_data))
+        VerifyData* join = block_->data<VerifyData>();
+        if (!verifyJoin(join, pred_data))
             return false;
     }
 
     if (verify_later)
         verify_joins_.push_back(block_);
+
+    VerifyData* data = block_->data<VerifyData>();
 
     // If the block had no incoming edges other than backedges, then this would
     // be a backedge to the entry block, which we allow in V2 as we don't have
@@ -1258,18 +1251,20 @@ MethodVerifier::handleJoins() {
     if (!found_pred) {
         assert(verify_later);
 
-        VerifyData* data = block_->data<VerifyData>();
         if (!data->entry) {
             assert(block_ == graph_->entry());
             data->entry = std::make_unique<VerifyData>(*data);
         }
         return true;
     }
+
+    // Capture the entry stack after computing joins, since verifyJoint() can
+    // mutate the simulated stack to widen types.
+    data->entry = std::make_unique<VerifyData>(*data);
     return true;
 }
 
-bool
-MethodVerifier::verifyJoins(Block* block) {
+bool MethodVerifier::verifyJoins(Block* block) {
     VerifyData* join_data = block->data<VerifyData>();
     VerifyData* entry = join_data->entry.get();
 
@@ -1277,8 +1272,14 @@ MethodVerifier::verifyJoins(Block* block) {
         Block* other_pred = block->predecessors()[i];
         VerifyData* other_edge = other_pred->data<VerifyData>();
 
-        if (!verifyJoin(entry, other_edge))
-            return false;
+        if (entry->stack.size() != other_edge->stack.size())
+            return reportError(SP_ERROR_INSTRUCTION_PARAM);
+
+        for (size_t j = 0; j < entry->stack.size(); j++) {
+            const TypeDesc* joined = ComputeJoinType(entry->stack[j], other_edge->stack[j]);
+            if (joined != entry->stack[j])
+                return reportError(SP_ERROR_INSTRUCTION_PARAM);
+        }
     }
     return true;
 }
