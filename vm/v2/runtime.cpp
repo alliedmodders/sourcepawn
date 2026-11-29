@@ -944,8 +944,6 @@ const TypeDesc* Runtime::LoadType(FastRtti& parser) {
             return GetPrimitiveType(TypeKind::Int32);
         }
         default:
-            assert(false);
-
             ReportError("Invalid type data byte: %x", b);
             return nullptr;
     }
@@ -966,15 +964,28 @@ const TypeDesc* Runtime::LoadArgType(FastRtti& parser) {
         }
     }
 
-    if (b == cb::kByRef)
+    bool byref = (b == cb::kByRef);
+    if (byref)
         parser.NextByte();
 
     const TypeDesc* td = LoadType(parser);
     if (!td)
         return nullptr;
 
-    if (b == cb::kByRef)
+    if (byref) {
+        if (td->IsCompositeValue() || td->IsReference()) {
+            ReportErrorNumber(SP_ERROR_RTTI);
+            return nullptr;
+        }
         return GetReferenceType(td);
+    }
+
+    // These MUST be byref since for ABI reasons there must be a 1:1
+    // relationship between argument count and cell_t count.
+    if (td->IsInt64() || td->IsFloat64() || td->IsIntPtr()) {
+        ReportErrorNumber(SP_ERROR_RTTI);
+        return nullptr;
+    }
     return td;
 }
 
@@ -1058,6 +1069,15 @@ const TypeDesc* Runtime::LoadFunctionSignature(FastRtti& parser, bool is_native)
         return_type = LoadType(parser);
         if (!return_type)
             return nullptr;
+
+        // Anything wider than a cell should have been returned through an
+        // outparam.
+        if (return_type->IsCompositeValue() || return_type->IsReference() ||
+            return_type->IsInt64() || return_type->IsFloat64() || return_type->IsIntPtr())
+        {
+            ReportErrorNumber(SP_ERROR_RTTI);
+            return nullptr;
+        }
     } else {
         parser.NextByte();
         return_type = GetPrimitiveType(TypeKind::Void);
