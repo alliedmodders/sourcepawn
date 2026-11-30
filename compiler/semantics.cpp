@@ -1419,7 +1419,7 @@ static inline bool IsValidIntWidthChange(Type* from, Type* to) {
 static inline bool CastNeedsRvalue(ir::Value* inner, Type* to_type) {
     if (inner->is(IrKind::Accessor))
         return true;
-    auto type = inner->type();
+    auto type = inner->type()->normalize();
     if (type->isWideInt() || to_type->isWideInt())
         return true;
     if (type->isChar())
@@ -1449,7 +1449,8 @@ ir::Value* Semantics::CheckCastExpr(CastExpr* expr, QualType target) {
             return nullptr;
     }
 
-    QualType out_type = inner_ir->qual_type();
+    QualType src = inner_ir->qual_type();
+    QualType out_type(src->normalize(), src.is_const());
     ir::Value* operand = inner_ir;
 
     std::optional<ConstVal> const_result;
@@ -1508,13 +1509,6 @@ ir::Value* Semantics::CheckCastExpr(CastExpr* expr, QualType target) {
         report(expr, 89);
     } else if (to_type->isEnumStruct() || from_type->isEnumStruct()) {
         report(expr, 95) << to_type;
-    }
-    if (from_type->isReference() && !to_type->isReference()) {
-        if (to_type->isEnumStruct()) {
-            report(expr, 136);
-            return nullptr;
-        }
-        to_type = types_->defineReference(to_type);
     }
 
     ArrayType* to_array_type = nullptr;
