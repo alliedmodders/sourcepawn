@@ -614,7 +614,12 @@ void MethodLowerer::LowerInstruction(OPCODE op) {
                         break;
                     case OP_STOR_ELEM_I8:  llop = LL_STOR_ELEM_I8; break;
                     case OP_STOR_ELEM_I16: llop = LL_STOR_ELEM_I16; break;
-                    case OP_STOR_ELEM_A:   llop = LL_STOR_ELEM_A; break;
+                    case OP_STOR_ELEM_A:
+                        if (base->array_elt()->IsArrayish())
+                            llop = LL_STOR_ELEM_A;
+                        else
+                            llop = LL_STOR_ELEM_O;
+                        break;
                     default: assert(false); break;
                 }
                 emit(llop, base_reg, index_reg, val_reg);

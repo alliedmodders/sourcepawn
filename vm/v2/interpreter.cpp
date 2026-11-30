@@ -390,7 +390,8 @@ bool Interpreter::run_internal() {
             case LL_STOR_ELEM_X64:
             case LL_STOR_ELEM_I8:
             case LL_STOR_ELEM_I16:
-            case LL_STOR_ELEM_A: {
+            case LL_STOR_ELEM_A:
+            case LL_STOR_ELEM_O: {
                 uint16_t base_reg = reader_.read<uint16_t>();
                 uint16_t index_reg = reader_.read<uint16_t>();
                 uint16_t val_reg = reader_.read<uint16_t>();
@@ -413,11 +414,23 @@ bool Interpreter::run_internal() {
                     *reinterpret_cast<int8_t*>(elt) = int8_t(vregs_[val_reg]);
                 } else if (op == LL_STOR_ELEM_I16) {
                     *reinterpret_cast<int16_t*>(elt) = int16_t(vregs_[val_reg] & 0xffff);
+                } else if (op == LL_STOR_ELEM_O) {
+                    cell_t* ptr = reinterpret_cast<cell_t*>(elt);
+                    if (auto new_item = heap_.ToPhysAddr<HeapItem*>(vregs_[val_reg]))
+                        new_item->AddRef();
+                    if (auto old_item = heap_.ToPhysAddr<HeapItem*>(*ptr))
+                        old_item->Release();
+                    *ptr = vregs_[val_reg];
                 } else if (op == LL_STOR_ELEM_A) {
                     cell_t* ptr = reinterpret_cast<cell_t*>(elt);
                     auto new_item = heap_.ToPhysAddr<HeapItem*>(vregs_[val_reg]);
                     if (new_item && new_item->td->kind() == TypeKind::ArraySlice) {
                         rt_->ReportErrorNumber(SP_ERROR_SLICE_ESCAPE);
+                        return false;
+                    }
+                    if (array->td->has_fixed_array_elt() &&
+                        !rt_->CheckArrayElemStore(array->td->array_elt(), new_item))
+                    {
                         return false;
                     }
                     if (auto old_item = heap_.ToPhysAddr<HeapItem*>(*ptr))

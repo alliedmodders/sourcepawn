@@ -302,6 +302,12 @@ MethodVerifier::verifyOp(OPCODE op) {
                 return pushStack(base);
             }
 
+            // We don't allow computing an address into a non-flat array. This,
+            // when combined with STOR_I_A, could allow bypassing covariant
+            // assignment checks.
+            if (base->array_elt()->IsNonFlatArray())
+                return reportError(SP_ERROR_INSTRUCTION_PARAM);
+
             if (base->array_elt()->IsCompositeValue())
                 return pushStack(base->array_elt());
             return pushStack(rt_->GetReferenceType(base->array_elt()));

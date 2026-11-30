@@ -728,6 +728,7 @@ bool CompilerBase::CompileBlock(const LLBlock& block) {
             case LL_STOR_ELEM_I8:
             case LL_STOR_ELEM_I16:
             case LL_STOR_ELEM_A:
+            case LL_STOR_ELEM_O:
             {
                 uint16_t base_reg = reader.read<uint16_t>();
                 uint16_t index_reg = reader.read<uint16_t>();

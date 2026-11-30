@@ -455,21 +455,17 @@ void CodeGenerator::EmitArrayFillStructs(ArrayType* type, ir::Array* array) {
 }
 
 void CodeGenerator::EmitArrayFillArrays(ArrayType* type, ArrayType* inner, ir::Array* array) {
+    assert(!inner->is_flat());
+
     uint32_t len = array ? (uint32_t)array->elements().size() : type->size();
     for (size_t i = 0; i < len; i++) {
         __ emit(OP_DUP);
         __ PUSH_C(i);
-        __ emit(OP_IDXADDR);
 
-        // If the inner array is flat, then it's already been allocated.
-        if (inner->is_flat())
-            __ emit(OP_LOAD_I_I32);
-
+        // Allocate and initialize the inner array, leaving the address on the
+        // stack.
         EmitArrayCtor(inner, array ? array->elements().at(i) : nullptr, 0);
-
-        // Otherwise, the allocation is now on the stack.
-        if (!inner->is_flat())
-            __ emit(OP_STOR_I_A);
+        __ emit(OP_STOR_ELEM_A);
     }
 }
 

@@ -1406,5 +1406,53 @@ bool Runtime::CopyArrayOfObjects(cell_t src_addr, cell_t dest_addr) {
     return true;
 }
 
+// A fixed array (eg T[][X]) can be passed to an argument of type T[][].
+// This helper verifies that a store to T[i] will not violate the type
+// of the actual array object (eg that the inner dimension is a fixed
+// array of length X).
+bool Runtime::CheckArrayElemStore(const TypeDesc* expected_elt, const HeapItem* new_item) {
+    if (new_item && new_item->td->kind() == TypeKind::ArraySlice) {
+        ReportErrorNumber(SP_ERROR_SLICE_ESCAPE);
+        return false;
+    }
+    if (new_item) {
+        if (new_item->td != expected_elt) {
+            ReportErrorNumber(SP_ERROR_PARAM);
+            return false;
+        }
+    } else {
+        // FixedArray slots must never hold a null row.
+        if (expected_elt->kind() == TypeKind::FixedArray) {
+            ReportErrorNumber(SP_ERROR_NULL_DEREF);
+            return false;
+        }
+    }
+    return true;
+}
+
+bool Runtime::StoreArrayElem(cell_t base_addr, cell_t index, cell_t val_addr) {
+    auto array = heap_.ToPhysAddr<SpArray*>(base_addr);
+    if (!array) {
+        ReportErrorNumber(SP_ERROR_NULL_DEREF);
+        return false;
+    }
+    if (index >= array->length) {
+        ReportOutOfBoundsError(index, array->length);
+        return false;
+    }
+
+    auto new_item = heap_.ToPhysAddr<HeapItem*>(val_addr);
+    if (!CheckArrayElemStore(array->td->array_elt(), new_item))
+        return false;
+
+    cell_t* ptr = reinterpret_cast<cell_t*>(GetArrayElem(array, index));
+    if (new_item)
+        new_item->AddRef();
+    if (auto old_item = heap_.ToPhysAddr<HeapItem*>(*ptr))
+        old_item->Release();
+    *ptr = val_addr;
+    return true;
+}
+
 } // namespace v2
 } // namespace sp

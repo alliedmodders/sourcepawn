@@ -65,6 +65,7 @@ class TypeDesc final {
         } else {
             array.elt = elt;
             array.rank = elt->IsArrayish() ? elt->array_rank() + 1 : 1;
+            array.has_fixed_array_elt = (elt->kind() == TypeKind::FixedArray);
         }
     }
 
@@ -76,6 +77,7 @@ class TypeDesc final {
         array.elt = elt;
         array.size = array_size;
         array.rank = elt->IsArrayish() ? elt->array_rank() + 1 : 1;
+        array.has_fixed_array_elt = (elt->kind() == TypeKind::FixedArray);
     }
 
     TypeDesc(const TypeDesc* elt, uint32_t array_size)
@@ -229,6 +231,10 @@ class TypeDesc final {
         assert(IsArrayish());
         return array.rank;
     }
+    bool has_fixed_array_elt() const {
+        assert(IsArrayish());
+        return array.has_fixed_array_elt;
+    }
     bool IsArrayish() const {
         return kind_ == TypeKind::Array || kind_ == TypeKind::FixedArray ||
                kind_ == TypeKind::FlatArray || kind_ == TypeKind::ArraySlice;
@@ -352,6 +358,7 @@ class TypeDesc final {
     Finalizer finalizer() const { return finalizer_; }
 
     static size_t OffsetOfKind() { return offsetof(TypeDesc, kind_); }
+    static size_t OffsetOfHasFixedArrayElt() { return offsetof(TypeDesc, array.has_fixed_array_elt); }
 
 #ifndef NDEBUG
   public:
@@ -381,6 +388,7 @@ class TypeDesc final {
             const TypeDesc* elt;
             uint8_t rank;
             uint32_t size;
+            bool has_fixed_array_elt;
         } array;
         const TypeDesc* ref;
         struct {
