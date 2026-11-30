@@ -310,10 +310,10 @@ bool Interpreter::run_internal() {
                     rt_->ReportErrorNumber(SP_ERROR_SLICE_ESCAPE);
                     return false;
                 }
-                if (auto old_item = heap_.ToPhysAddr<HeapItem*>(*ptr))
-                    old_item->Release();
                 if (new_item)
                     new_item->AddRef();
+                if (auto old_item = heap_.ToPhysAddr<HeapItem*>(*ptr))
+                    old_item->Release();
                 *ptr = vregs_[val_reg];
                 break;
             }
@@ -354,10 +354,10 @@ bool Interpreter::run_internal() {
                     rt_->ReportErrorNumber(SP_ERROR_SLICE_ESCAPE);
                     return false;
                 }
-                if (auto old_item = heap_.ToPhysAddr<HeapItem*>(*ptr))
-                    old_item->Release();
                 if (new_item)
                     new_item->AddRef();
+                if (auto old_item = heap_.ToPhysAddr<HeapItem*>(*ptr))
+                    old_item->Release();
                 *ptr = vregs_[val_reg];
                 break;
             }
@@ -433,10 +433,10 @@ bool Interpreter::run_internal() {
                     {
                         return false;
                     }
-                    if (auto old_item = heap_.ToPhysAddr<HeapItem*>(*ptr))
-                        old_item->Release();
                     if (new_item)
                         new_item->AddRef();
+                    if (auto old_item = heap_.ToPhysAddr<HeapItem*>(*ptr))
+                        old_item->Release();
                     *ptr = vregs_[val_reg];
                 } else {
                     *reinterpret_cast<cell_t*>(elt) = vregs_[val_reg];
@@ -966,10 +966,10 @@ bool Interpreter::run_internal() {
                     rt_->ReportErrorNumber(SP_ERROR_SLICE_ESCAPE);
                     return false;
                 }
-                if (auto old_item = heap_.ToPhysAddr<HeapItem*>(*ptr))
-                    old_item->Release();
                 if (new_item)
                     new_item->AddRef();
+                if (auto old_item = heap_.ToPhysAddr<HeapItem*>(*ptr))
+                    old_item->Release();
                 *ptr = vregs_[valreg];
                 break;
             }
