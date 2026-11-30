@@ -230,6 +230,7 @@ enum LLArgFmt : uint8_t {
     FOR_EACH(ADDREF, "addref", {LL_FMT_REG}) \
     FOR_EACH(STOR_I_A, "stor.i.a", {LL_FMT_REG, LL_FMT_REG}) \
     FOR_EACH(STOR_ELEM_A, "stor.elem.a", {LL_FMT_REG, LL_FMT_REG, LL_FMT_REG}) \
+    FOR_EACH(STOR_ELEM_O, "stor.elem.o", {LL_FMT_REG, LL_FMT_REG, LL_FMT_REG}) \
     FOR_EACH(LOAD_GLB_A, "load.glb.a", {LL_FMT_GLB_ID, LL_FMT_REG}) \
     FOR_EACH(LOAD_FLD_A, "load.fld.a", {LL_FMT_U32, LL_FMT_REG, LL_FMT_REG}) \
     FOR_EACH(STOR_GLB_A, "stor.glb.a", {LL_FMT_GLB_ID, LL_FMT_REG}) \

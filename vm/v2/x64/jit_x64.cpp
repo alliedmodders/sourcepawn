@@ -1368,6 +1368,46 @@ void Compiler::EmitStorElem(LLOp op, uint16_t base_reg, uint16_t index_reg, uint
     thunk.limit = rax;
     __ j(above_equal, &thunk.label);
 
+    if (op == LL_STOR_ELEM_O) {
+        __ movl(rax, RegAddr(val_reg));
+        EmitIncRef(rax);
+        __ movl(rdx, HeapAddr(rdx, offsetof(SpArray, data)));
+        __ lea(rdx, HeapAddr(rdx));
+        __ lea(rdx, Operand(rdx, rcx, ScaleFour));
+        __ movl(rcx, Operand(rdx, 0));
+        __ movl(Operand(rdx, 0), rax);
+        EmitDecRef(rcx, {});
+        return;
+    }
+
+    if (op == LL_STOR_ELEM_A) {
+        __ movq(rax, HeapAddr(rdx, offsetof(HeapItem, td)));
+        __ movzxb(rax, Operand(rax, TypeDesc::OffsetOfHasFixedArrayElt()));
+        Label checked, done;
+        __ testl(rax, rax);
+        __ j(not_zero, &checked);
+
+        // Fast path: array object does not have a fixed inner array type.
+        __ movl(rax, RegAddr(val_reg));
+        EmitIncRefForArrayEscape(rax, r8);
+        __ movl(rdx, HeapAddr(rdx, offsetof(SpArray, data)));
+        __ lea(rdx, HeapAddr(rdx));
+        __ lea(rdx, Operand(rdx, rcx, ScaleFour));
+        __ movl(rcx, Operand(rdx, 0));
+        __ movl(Operand(rdx, 0), rax);
+        EmitDecRef(rcx, {});
+        __ jmp(&done);
+
+        // Slow path: call to helper.
+        __ bind(&checked);
+        __ movl(ArgReg3, RegAddr(val_reg));
+        __ movl(ArgReg2, RegAddr(index_reg));
+        __ movl(ArgReg1, RegAddr(base_reg));
+        CallRtForBool(&Runtime::StoreArrayElem, 3);
+        __ bind(&done);
+        return;
+    }
+
     __ movl(rdx, HeapAddr(rdx, offsetof(SpArray, data)));
     __ lea(rdx, HeapAddr(rdx));
     switch (op) {
@@ -1387,14 +1427,6 @@ void Compiler::EmitStorElem(LLOp op, uint16_t base_reg, uint16_t index_reg, uint
         case LL_STOR_ELEM_X64:
             __ movq(rax, RegAddr(val_reg));
             __ movq(Operand(rdx, rcx, ScaleEight), rax);
-            break;
-        case LL_STOR_ELEM_A:
-            __ movl(rax, RegAddr(val_reg));
-            EmitIncRefForArrayEscape(rax, r8);
-            __ lea(rdx, Operand(rdx, rcx, ScaleFour));
-            __ movl(rcx, Operand(rdx, 0));
-            __ movl(Operand(rdx, 0), rax);
-            EmitDecRef(rcx, {});
             break;
         default:
             assert(false);

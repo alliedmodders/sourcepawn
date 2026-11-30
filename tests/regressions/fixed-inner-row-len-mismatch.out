@@ -1,0 +1,3 @@
+Exception thrown: Invalid parameter or parameter type
+  [0] fixed-inner-row-len-mismatch.sp::steal_row, line 6
+  [1] fixed-inner-row-len-mismatch.sp::main, line 13

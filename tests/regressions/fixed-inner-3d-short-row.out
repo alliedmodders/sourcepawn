@@ -1,0 +1,3 @@
+Exception thrown: Invalid parameter or parameter type
+  [0] fixed-inner-3d-short-row.sp::alias3d, line 6
+  [1] fixed-inner-3d-short-row.sp::main, line 12

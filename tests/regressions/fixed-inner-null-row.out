@@ -1,0 +1,3 @@
+Exception thrown: Null object reference
+  [0] fixed-inner-null-row.sp::alias_store, line 6
+  [1] fixed-inner-null-row.sp::main, line 12
