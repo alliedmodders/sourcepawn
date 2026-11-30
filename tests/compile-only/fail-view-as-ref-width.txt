@@ -1,0 +1,3 @@
+(9) : error 460: cannot use view_as to cast type 'int' to type 'double'
+(10) : error 460: cannot use view_as to cast type 'int64' to type 'float'
+(11) : error 460: cannot use view_as to cast type 'double' to type 'int'
