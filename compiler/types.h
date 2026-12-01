@@ -269,6 +269,7 @@ class Type : public PoolObject
     bool isWideInt() const { return isInt64() || isIntPtr(); }
     bool isIntN() const { return isInt() || isInt64() || isIntPtr() || isInt16() || isInt8(); }
     bool isWideType() const { return isWideInt() || isDouble(); }
+    bool isCell32Pod() const { return podLoadSize() == 4 || isLegacyFunction(); }
     bool isNull() const { return isBuiltin(BuiltinType::Null); }
     bool isChar() const { return isBuiltin(BuiltinType::Char); }
     bool isAny() const { return isBuiltin(BuiltinType::Any); }
