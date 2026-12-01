@@ -2293,14 +2293,6 @@ DefaultArgExpr::DefaultArgExpr(const token_pos_t& pos, ArgDecl* arg)
     // accurately construct it.
 }
 
-static inline bool IsValidInt64RefArg(Type* param) {
-    if (param->isWideInt())
-        return true;
-    if (param->isReference() && param->inner()->isWideInt())
-        return true;
-    return false;
-}
-
 ir::Value* Semantics::CheckCallExpr(CallExpr* call) {
     AutoErrorPos aep(call->pos());
 
@@ -2553,6 +2545,31 @@ ir::Value* Semantics::CheckArgument(CallExpr* call, FunctionType* ft, QualType f
     return ProcessArgument(call, ft, formal, arg, ps, pos);
 }
 
+// Normally, we'd expect a reference type to only take a value of that type.
+// This is Pawn, however, so of course it doesn't. We allow the following alias
+// patterns, based on real-world usage:
+//
+//     any -> cell&
+//     cell -> any&
+//     bool -> int&
+//     derived -> Handle& (even though this has covariance issues)
+//
+// Anything else is rejected, going forward.
+static bool IsSafeRefAlias(Type* actual, Type* formal_inner) {
+    if (actual->isAny() && formal_inner->isCell32Pod())
+        return true;
+    if (formal_inner->isAny() && actual->isCell32Pod())
+        return true;
+    if (actual->isBool() && formal_inner->isInt())
+        return true;
+    if (actual->isMethodmap() && formal_inner->isMethodmap() &&
+        HasTagOnInheritanceChain(actual, formal_inner))
+    {
+        return true;
+    }
+    return false;
+}
+
 ir::Value* Semantics::ProcessArgument(CallExpr* call, FunctionType* ft, QualType formal,
                                       ir::Value* arg, ParamState* ps, unsigned int pos)
 {
@@ -2626,17 +2643,11 @@ ir::Value* Semantics::ProcessArgument(CallExpr* call, FunctionType* ft, QualType
             return nullptr;
         }
 
-        if (formal->inner()->isWideInt()) {
-            if (!IsValidInt64RefArg(*arg_type)) {
-                report(arg, 134) << *formal << *arg_type;
-                return nullptr;
-            }
-        } else {
-            if (IsValidInt64RefArg(*arg_type)) {
-                report(arg, 134) << *formal << *arg_type;
-                return nullptr;
-            }
-            CheckCoercion(arg, formal->inner(), QualType(*arg_type), CvtContext::Argument);
+        Type* actual = arg_type->normalize();
+        Type* formal_inner = formal->inner();
+        if (actual != formal_inner && !IsSafeRefAlias(actual, formal_inner)) {
+            report(arg, 134) << *formal << *arg_type;
+            return nullptr;
         }
     } else if (auto to_array = formal->as<ArrayType>()) {
         if (auto slice = ParamNeedsSlice(arg, to_array))
