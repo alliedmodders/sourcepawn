@@ -879,9 +879,7 @@ MethodVerifier::verifyOp(OPCODE op) {
             if (!bytes || !reader.canRead(*bytes))
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
 
-            // Supporting this would be complicated because each element has
-            // to be sign extended on 64-bit VMs.
-            if (td->array_elt()->IsIntPtr())
+            if (!td->array_elt()->can_use_data_fill())
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
 
             auto elt_size = td->array_elt()->element_size();
