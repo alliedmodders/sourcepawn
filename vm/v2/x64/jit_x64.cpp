@@ -1061,6 +1061,8 @@ void Compiler::EmitFillArray(uint16_t addr_reg, const void* data, uint32_t data_
                              uint32_t pad_bytes)
 {
     __ movl(rdi, RegAddr(addr_reg));
+    __ testl(rdi, rdi);
+    JumpOnError(zero, SP_ERROR_NULL_DEREF);
     __ movl(rdi, HeapAddr(rdi, offsetof(SpArray, data)));
     __ lea(rdi, HeapAddr(rdi));
 

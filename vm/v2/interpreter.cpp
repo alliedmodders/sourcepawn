@@ -1429,7 +1429,16 @@ bool Interpreter::run_internal() {
                 uint32_t data_offset = reader_.read<uint32_t>();
                 uint32_t pad_bytes = reader_.read<uint32_t>();
                 uint16_t reg = reader_.read<uint16_t>();
+
+                // We should never get a null here, in theory, but there's an
+                // edge case. A malformed smx file could declare a fixed-size
+                // global and then not initialize it. The verifier doesn't
+                // check that, so we need a null check here.
                 auto array = rt_->heap().ToPhysAddr<SpArray*>(vregs_[reg]);
+                if (!array) {
+                    rt_->ReportErrorNumber(SP_ERROR_NULL_DEREF);
+                    return false;
+                }
                 rt_->FillArray(array, data_offset, pad_bytes);
                 break;
             }
