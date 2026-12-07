@@ -257,7 +257,7 @@ class TypeDesc final {
         return ref;
     }
 
-    bool IsFunction() const { return kind_ == TypeKind::Function || kind_ == TypeKind::Closure; }
+    bool IsFunction() const { return kind_ == TypeKind::Function; }
     bool IsClosure() const { return kind_ == TypeKind::Closure; }
     const TypeDesc* fn_signature() const {
         assert(kind_ == TypeKind::Function || kind_ == TypeKind::Closure);
@@ -294,22 +294,22 @@ class TypeDesc final {
     std::span<const TypeDesc*> args() const {
         if (IsFunction())
             return func.args;
-        return closure.signature->args();
+        return closure_signature()->args();
     }
     bool is_native() const {
         if (IsFunction())
             return func.is_native;
-        return closure.signature->is_native();
+        return closure_signature()->is_native();
     }
     bool is_variadic() const {
         if (IsFunction())
             return func.args.size() > 0 && func.args.back()->IsLegacyVarArgs();
-        return closure.signature->is_variadic();
+        return closure_signature()->is_variadic();
     }
     uint32_t expected_argc() const {
         if (IsFunction())
             return func.args.size() - (is_variadic() ? 1 : 0);
-        return closure.signature->expected_argc();
+        return closure_signature()->expected_argc();
     }
 
     bool IsLegacyVarArgs() const { return kind_ == TypeKind::LegacyVarArgs; }

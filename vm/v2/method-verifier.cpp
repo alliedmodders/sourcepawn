@@ -1035,6 +1035,8 @@ MethodVerifier::verifyOp(OPCODE op) {
             auto fl = smx_->ResolveFieldRef(read<uint32_t>());
             if (!fl)
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
+            if (!rt_->GetClassdefType(fl->classdef))
+                return false;
             return pushStack(cell_type());
         }
         case OP_LOAD_ES_SIZE: {

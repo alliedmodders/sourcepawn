@@ -573,6 +573,7 @@ bool CompilerBase::CompileBlock(const LLBlock& block) {
                 uint32_t offset = reader.read<uint32_t>();
                 uint16_t addr_reg = reader.read<uint16_t>();
                 uint16_t dest_reg = reader.read<uint16_t>();
+                assert(offset <= UINT16_MAX);
                 EmitLoadFld(op, addr_reg, offset, dest_reg);
                 break;
             }
@@ -583,6 +584,7 @@ bool CompilerBase::CompileBlock(const LLBlock& block) {
                 uint32_t offset = reader.read<uint32_t>();
                 uint16_t addr_reg = reader.read<uint16_t>();
                 uint16_t val_reg = reader.read<uint16_t>();
+                assert(offset <= UINT16_MAX);
                 EmitStorFld(op, addr_reg, offset, val_reg);
                 break;
             }

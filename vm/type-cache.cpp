@@ -12,6 +12,7 @@
 #include <utility>
 
 #include <amtl/am-bits.h>
+#include <amtl/am-raii.h>
 
 namespace sp {
 
@@ -182,6 +183,19 @@ const TypeDesc* TypeCache::GetClassdef(v2::Runtime* rt, const smx_rtti_classdef*
     if (p.found())
         return *p;
 
+    bool is_class = (kind == TypeKind::Object);
+    uint32_t type_flags = classdef->flags & kClassType_Mask;
+    bool flags_ok = false;
+    if (is_class)
+        flags_ok = (type_flags == kClassType_Class);
+    else
+        flags_ok = (type_flags == kClassType_EnumStruct || type_flags == kClassType_Struct);
+
+    if (!flags_ok) {
+        rt->ReportErrorNumber(SP_ERROR_RTTI);
+        return nullptr;
+    }
+
     auto image = rt->image();
     images_.insert(image->shared_from_this());
 
@@ -190,10 +204,14 @@ const TypeDesc* TypeCache::GetClassdef(v2::Runtime* rt, const smx_rtti_classdef*
     uint32_t stopat = image->getClassdefFieldsEnd(cls_index);
     uint32_t num_fields = stopat - classdef->first_field;
 
-    bool is_class = (kind == TypeKind::Object);
+    // An empty enum struct has no inline storage at all (spcomp rejects one
+    // with error 119), and every slot/register computation assumes at least
+    // one cell.
+    if (!is_class && !num_fields) {
+        rt->ReportErrorNumber(SP_ERROR_RTTI);
+        return nullptr;
+    }
 
-    // Create a placeholder and cache it before processing fields, otherwise
-    // recursion could wind up re-parsing type forever.
     TypeDesc* td = NewTypeDesc(pool_, classdef);
     td->kind_ = kind;
     td->clsdef.image = image;
@@ -203,6 +221,12 @@ const TypeDesc* TypeCache::GetClassdef(v2::Runtime* rt, const smx_rtti_classdef*
     auto where = cache_.findForAdd(key);
     assert(!where.found());
     cache_.add(where, td);
+
+    bool complete = false;
+    auto guard = ke::MakeScopeGuard([&]() {
+        if (!complete)
+            cache_.removeIfExists(key);
+    });
 
     uint32_t* offsets = pool_.alloc<uint32_t>(num_fields);
     std::span<uint32_t> field_offsets(offsets, num_fields);
@@ -231,8 +255,26 @@ const TypeDesc* TypeCache::GetClassdef(v2::Runtime* rt, const smx_rtti_classdef*
 
             heap_item_list.push_back(field_offsets[i]);
         }
-        current_offset += field_td->field_size();
+
+        // Zero-size field indicates an illegal cyclic reference.
+        uint32_t field_size = field_td->field_size();
+        if (!field_size) {
+            rt->ReportErrorNumber(SP_ERROR_RTTI);
+            return nullptr;
+        }
+
+        // Lowered opcodes can only encode 16-bit offsets.
+        if (field_size > UINT16_MAX) {
+            rt->ReportErrorNumber(SP_ERROR_RTTI);
+            return nullptr;
+        }
+
+        current_offset += field_size;
         current_offset = ke::Align(current_offset, sizeof(cell_t));
+        if (current_offset + header_offset > UINT16_MAX) {
+            rt->ReportErrorNumber(SP_ERROR_RTTI);
+            return nullptr;
+        }
     }
 
     // Allocate heap_item_offsets buffer.
@@ -247,6 +289,8 @@ const TypeDesc* TypeCache::GetClassdef(v2::Runtime* rt, const smx_rtti_classdef*
 
     // Update placeholder with computed offsets.
     td->init_clsdef(current_offset, field_offsets, heap_item_offsets);
+
+    complete = true;
     return td;
 }
 

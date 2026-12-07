@@ -1169,7 +1169,7 @@ const TypeDesc* Runtime::GetClassdefType(const smx_rtti_classdef* classdef) {
         case kClassType_Class:
             return env_->types()->GetClassdef(this, classdef, TypeKind::Object);
         default:
-            assert(false && "unknown classdef type");
+            ReportErrorNumber(SP_ERROR_RTTI);
             return nullptr;
     }
 }

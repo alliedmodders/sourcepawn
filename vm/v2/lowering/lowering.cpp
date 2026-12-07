@@ -336,8 +336,11 @@ bool MethodLowerer::InitializeRegisters() {
     const auto& local_types = method_->local_types();
     for (size_t i = 0; i < local_types.size(); i++) {
         uint16_t cells = GetCellCount(local_types[i]);
+        assert(cells >= 1);
+
         if (local_types[i]->IsHeapItem())
             gcobj_regs_.set(current_reg);
+
         offset_to_vreg_[i] = VReg(current_reg, cells, false);
         current_reg += cells;
     }
