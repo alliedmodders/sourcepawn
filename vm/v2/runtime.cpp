@@ -918,6 +918,10 @@ const TypeDesc* Runtime::LoadType(FastRtti& parser) {
             auto td = LoadType(parser);
             if (!td)
                 return nullptr;
+            if (td->IsHeapItem()) {
+                ReportErrorNumber(SP_ERROR_RTTI);
+                return nullptr;
+            }
             return GetFlatArrayType(td, size);
         }
         case cb::kArray: {
@@ -1038,7 +1042,7 @@ const TypeDesc* Runtime::LoadClosureType(uint32_t method_index) {
     return env_->types()->GetClosure(signature, upvar_types);
 }
 
-static bool IsAllowedInNativeCall(const TypeDesc* td) {
+bool IsAllowedInNativeCall(const TypeDesc* td) {
     while (td->IsArrayish())
         td = td->array_elt();
     if (td->IsHeapItem())

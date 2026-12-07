@@ -75,7 +75,13 @@ class MethodVerifier final
     bool verifyParamCount(uint32_t nparams);
     bool verifyDimensionCount(cell_t ndims);
     bool verifyCallArguments(const smx_rtti_method* method, const TypeDesc* sig,
-                             uint32_t arg_count);
+                             uint32_t arg_count, OPCODE op);
+    bool ValidateCallArg(const TypeDesc* formal, const TypeDesc* arg, bool to_native);
+    bool ValidateCallArgs(const TypeDesc* sig, uint32_t argc, uint32_t first_formal,
+                          uint32_t num_formals, bool callee_is_native);
+    bool ValidateFlatArrayArg(const TypeDesc* formal, const TypeDesc* arg, bool to_native);
+    bool ValidateReferenceArg(const TypeDesc* formal, const TypeDesc* arg);
+    bool ValidateLegacyVarArg(const TypeDesc* arg);
     bool reportError(int err);
 
     cell_t readCell() {

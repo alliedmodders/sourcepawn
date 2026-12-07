@@ -209,5 +209,8 @@ class Runtime final : public BaseRuntime,
     cell_t* m_pNullString = nullptr;
 };
 
+// Returns true if a value of type |td| can be passed to a legacy native.
+bool IsAllowedInNativeCall(const TypeDesc* td);
+
 } // namespace v2
 } // namespace sp
