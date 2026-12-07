@@ -1303,6 +1303,8 @@ void Compiler::EmitFillArray(uint16_t addr_reg, const void* data_addr, uint32_t 
     __ movl(Operand(esp, 0), edi);
 
     __ movl(edi, RegAddr(addr_reg));
+    __ testl(edi, edi);
+    JumpOnError(zero, SP_ERROR_NULL_DEREF);
     __ movl(edi, Operand(edi, offsetof(SpArray, data)));
     __ movl(esi, reinterpret_cast<int32_t>(data_addr));
     if (data_size >= 4) {
