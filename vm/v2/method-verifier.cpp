@@ -564,6 +564,9 @@ MethodVerifier::verifyOp(OPCODE op) {
             auto td = verifyGlobalIndex(index);
             if (!td)
                 return false;
+            // Composite values must use ADDR_GLB.
+            if (td->IsCompositeValue())
+                return reportError(SP_ERROR_PARAM);
             return pushStack(td);
         }
 
