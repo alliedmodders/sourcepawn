@@ -1199,6 +1199,9 @@ const TypeDesc* MethodVerifier::ComputeJoinType(const TypeDesc* t1, const TypeDe
         const TypeDesc* other_t = (t1->kind() == TypeKind::Null) ? t2 : t1;
         if (other_t->kind() == TypeKind::Null)
             return t1;
+        // Don't propagate a fixed array type if it might be null.
+        if (other_t->kind() == TypeKind::FixedArray)
+            return rt_->GetArrayType(other_t->array_elt());
         if (other_t->IsHeapItem())
             return other_t;
         return nullptr;
