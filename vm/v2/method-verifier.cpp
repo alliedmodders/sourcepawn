@@ -744,7 +744,7 @@ MethodVerifier::verifyOp(OPCODE op) {
             if (!verifyParamCount(arg_count))
                 return false;
 
-            if (!verifyCallArguments(raw_method, sig, arg_count))
+            if (!verifyCallArguments(raw_method, sig, arg_count, op))
                 return false;
 
             // The interpreter pushes the argument count onto the stack before
@@ -956,22 +956,17 @@ MethodVerifier::verifyOp(OPCODE op) {
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
             const TypeDesc* sig = fn->fn_signature();
 
+            // CALLI does not support legacy varargs or natives.
+            if (sig->is_variadic() || sig->is_native())
+                return reportError(SP_ERROR_INSTRUCTION_PARAM);
+
             uint32_t expected_argc = sig->expected_argc();
             if (!verifyParamCount(expected_argc))
                 return false;
 
-            VerifyData* v = block_->data<VerifyData>();
-            if (v->stack.size() < expected_argc)
-                return reportError(SP_ERROR_INSTRUCTION_PARAM);
+            if (!ValidateCallArgs(sig, expected_argc, 0, expected_argc, false))
+                return false;
 
-            auto args = sig->args();
-            for (size_t i = 0; i < expected_argc; i++) {
-                const TypeDesc* arg_td = v->stack[v->stack.size() - 1 - i];
-                if (args[i]->IsHeapItem()) {
-                    if (!ValidateStore(args[i], arg_td, StoreContext::CallSite))
-                        return false;
-                }
-            }
             if (!popStack(expected_argc))
                 return false;
             if (sig->return_type()->kind() != TypeKind::Void)
@@ -1502,8 +1497,105 @@ MethodVerifier::verifyParamCount(uint32_t nparams) {
     return true;
 }
 
+static bool IsCellPod(const TypeDesc* td) {
+    switch (td->kind()) {
+        case TypeKind::Bool:
+        case TypeKind::Int32:
+        case TypeKind::Float32:
+        case TypeKind::Any:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static bool IsByteSized(const TypeDesc* td) {
+    return td->kind() == TypeKind::Char8 || td->IsInt8();
+}
+
+static bool CanAliasArraysOf(const TypeDesc* formal_elt, const TypeDesc* arg_elt) {
+    if (formal_elt == arg_elt)
+        return true;
+    return IsCellPod(formal_elt) && IsCellPod(arg_elt);
+}
+
+bool MethodVerifier::ValidateFlatArrayArg(const TypeDesc* formal, const TypeDesc* arg,
+                                          bool to_native)
+{
+    if (!arg->IsArrayish())
+        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+
+    const TypeDesc* formal_elt = formal->array_elt();
+    const TypeDesc* arg_elt = arg->array_elt();
+    if (!CanAliasArraysOf(formal_elt, arg_elt))
+        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+
+    if (!to_native) {
+        if (arg->kind() != TypeKind::FlatArray && arg->kind() != TypeKind::FixedArray)
+            return reportError(SP_ERROR_INSTRUCTION_PARAM);
+        if (arg->array_size() != formal->array_size())
+            return reportError(SP_ERROR_INSTRUCTION_PARAM);
+    }
+    return true;
+}
+
+bool MethodVerifier::ValidateReferenceArg(const TypeDesc* formal, const TypeDesc* arg) {
+    if (!arg->IsReference())
+        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+
+    const TypeDesc* formal_ref = formal->ref_type();
+    const TypeDesc* arg_ref = arg->ref_type();
+    if (formal_ref == arg_ref)
+        return true;
+    if (IsCellPod(formal_ref) && IsCellPod(arg_ref))
+        return true;
+    if (IsByteSized(formal_ref) && IsByteSized(arg_ref))
+        return true;
+    return reportError(SP_ERROR_INSTRUCTION_PARAM);
+}
+
+bool MethodVerifier::ValidateLegacyVarArg(const TypeDesc* arg) {
+    if (!arg->IsReference() && !arg->IsCompositeValue() && !arg->IsNonFlatArray())
+        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+    if (!IsAllowedInNativeCall(arg))
+        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+    return true;
+}
+
+bool MethodVerifier::ValidateCallArg(const TypeDesc* formal, const TypeDesc* arg,
+                                     bool to_native)
+{
+    if (formal->IsHeapItem())
+        return ValidateStore(formal, arg, StoreContext::CallSite);
+    if (formal->IsFlatArray())
+        return ValidateFlatArrayArg(formal, arg, to_native);
+    if (formal->IsReference())
+        return ValidateReferenceArg(formal, arg);
+    return ValidateStore(formal, arg, StoreContext::CallSite);
+}
+
+bool MethodVerifier::ValidateCallArgs(const TypeDesc* sig, uint32_t argc, uint32_t first_formal,
+                                      uint32_t num_formals, bool callee_is_native)
+{
+    VerifyData* v = block_->data<VerifyData>();
+    if (v->stack.size() < argc)
+        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+
+    for (uint32_t i = 0; i < argc; i++) {
+        const TypeDesc* arg_td = v->stack[v->stack.size() - 1 - i];
+        if (i < num_formals) {
+            const TypeDesc* formal_td = sig->args()[i + first_formal];
+            if (!ValidateCallArg(formal_td, arg_td, callee_is_native))
+                return false;
+        } else if (!ValidateLegacyVarArg(arg_td)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool MethodVerifier::verifyCallArguments(const smx_rtti_method* method, const TypeDesc* sig,
-                                         uint32_t arg_count)
+                                         uint32_t arg_count, OPCODE op)
 {
     bool is_ctor = (method->flags & kRttiMethod_Ctor) == kRttiMethod_Ctor;
     uint32_t expected_argc = sig->expected_argc();
@@ -1515,34 +1607,19 @@ bool MethodVerifier::verifyCallArguments(const smx_rtti_method* method, const Ty
         first_arg = 1;
     }
 
-    if (!(method->flags & kRttiMethod_Native)) {
-        if (sig->is_variadic()) {
-            if (arg_count < expected_argc)
-                return reportError(SP_ERROR_INSTRUCTION_PARAM);
-        } else if (arg_count != expected_argc) {
+    // Only variadic functions use CALLN.
+    if (op == OP_CALLN && !sig->is_variadic())
+        return reportError(SP_ERROR_INVALID_INSTRUCTION);
+
+    if (sig->is_variadic()) {
+        if (arg_count < expected_argc)
             return reportError(SP_ERROR_INSTRUCTION_PARAM);
-        }
-    }
-
-    VerifyData* v = block_->data<VerifyData>();
-    if (v->stack.size() < arg_count)
+    } else if (arg_count != expected_argc) {
         return reportError(SP_ERROR_INSTRUCTION_PARAM);
-
-    for (uint32_t i = first_arg; i < sig->expected_argc(); i++) {
-        auto expected_td = sig->args()[i];
-        uint32_t stack_index = i - first_arg;
-        if (stack_index < arg_count) {
-            const TypeDesc* arg_td = v->stack[v->stack.size() - 1 - stack_index];
-            if (expected_td->IsHeapItem()) {
-                if (!ValidateStore(expected_td, arg_td, StoreContext::CallSite))
-                    return false;
-            } else {
-                if (arg_td->kind() == TypeKind::FlatArray && expected_td->kind() == TypeKind::FixedArray)
-                    return reportError(SP_ERROR_INSTRUCTION_PARAM);
-            }
-        }
     }
-    return true;
+
+    bool is_native = (method->flags & kRttiMethod_Native) == kRttiMethod_Native;
+    return ValidateCallArgs(sig, arg_count, first_arg, expected_argc, is_native);
 }
 
 void
@@ -1612,36 +1689,12 @@ bool MethodVerifier::verifyLocalSlots() {
         auto td = rt_->LoadType(parser);
         if (!td)
             return false;
-        if (td->IsFlatArray() && td->array_elt()->IsHeapItem())
-            return reportError(SP_ERROR_RTTI);
         if (td->slot_size() / sizeof(cell_t) > UINT16_MAX)
             return reportError(SP_ERROR_ARRAY_TOO_BIG);
         // :TODO: forbid references
         local_types_[i] = td;
    }
    return true;
-}
-
-static bool IsCell32Pod(const TypeDesc* td) {
-    switch (td->kind()) {
-        case TypeKind::Bool:
-        case TypeKind::Int32:
-        case TypeKind::Float32:
-        case TypeKind::Any:
-            return true;
-        default:
-            return false;
-    }
-}
-
-static bool IsCompatiblePodArrayElts(const TypeDesc* dest_elt, const TypeDesc* src_elt) {
-    if (dest_elt == src_elt)
-        return true;
-    if (dest_elt->kind() == TypeKind::Any)
-        return IsCell32Pod(src_elt);
-    if (src_elt->kind() == TypeKind::Any)
-        return IsCell32Pod(dest_elt);
-    return false;
 }
 
 static bool ArrayStoreShapesMatch(const TypeDesc* dest, const TypeDesc* src) {
@@ -1653,7 +1706,7 @@ static bool ArrayStoreShapesMatch(const TypeDesc* dest, const TypeDesc* src) {
         if (!dest_elt->IsArrayish() || !src_elt->IsArrayish()) {
             if (dest_elt->IsArrayish() != src_elt->IsArrayish())
                 return false;
-            return IsCompatiblePodArrayElts(dest_elt, src_elt);
+            return CanAliasArraysOf(dest_elt, src_elt);
         }
         if (src_elt->kind() != TypeKind::Array && src_elt->kind() != TypeKind::FixedArray)
             return false;
@@ -1690,8 +1743,9 @@ bool MethodVerifier::ValidateStore(const TypeDesc* dest, const TypeDesc* src, St
             if (src->kind() == TypeKind::ArraySlice) {
                 if (ctx != StoreContext::CallSite)
                     return reportError(SP_ERROR_INVALID_INSTRUCTION);
-            } else if (src->kind() != TypeKind::Array && src->kind() != TypeKind::FixedArray) {
-                return reportError(SP_ERROR_INVALID_INSTRUCTION);
+            } else {
+                if (src->kind() != TypeKind::Array && src->kind() != TypeKind::FixedArray)
+                    return reportError(SP_ERROR_INVALID_INSTRUCTION);
             }
             if (!ArrayStoreShapesMatch(dest, src))
                 return reportError(SP_ERROR_INVALID_INSTRUCTION);

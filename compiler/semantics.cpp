@@ -2513,6 +2513,10 @@ ir::Value* Semantics::CheckArgument(CallExpr* call, FunctionType* ft, QualType f
     }
 
     if (param->as<SpreadArgsExpr>()) {
+        if (formal) {
+            report(param, 92);
+            return nullptr;
+        }
         if (!ft->variadic()) {
             report(param, 474);
             return nullptr;
