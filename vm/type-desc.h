@@ -49,7 +49,8 @@ class TypeDesc final {
   public:
     explicit TypeDesc(TypeKind kind)
       : kind_(kind),
-        can_global_cache_(true)
+        can_global_cache_(true),
+        can_use_data_fill_(IsDataFillableKind(kind))
     {
         assert(kind < TypeKind::Array);
     }
@@ -215,6 +216,8 @@ class TypeDesc final {
     TypeKind kind() const { return kind_; }
     bool can_global_cache() const { return can_global_cache_; }
 
+    bool can_use_data_fill() const { return can_use_data_fill_; }
+
     // For fixed arrays, length of arrays of this type.
     bool array_has_fixed_size() const {
         return kind_ == TypeKind::FixedArray || kind_ == TypeKind::FlatArray;
@@ -370,10 +373,31 @@ class TypeDesc final {
     void set_finalizer(Finalizer finalizer) { finalizer_ = finalizer; }
     void init_clsdef(uint32_t total_size,
                      std::span<uint32_t> field_offsets,
-                     std::span<uint32_t> heap_item_offsets) {
+                     std::span<uint32_t> heap_item_offsets,
+                     bool can_use_data_fill) {
         clsdef.total_size = total_size;
         clsdef.field_offsets = field_offsets;
         clsdef.heap_item_offsets = heap_item_offsets;
+        can_use_data_fill_ = can_use_data_fill;
+    }
+
+    // True for plain-old-data where the native size is equal to the on-disk
+    // size. This is false for pointer types like intptr.
+    static bool IsDataFillableKind(TypeKind kind) {
+        switch (kind) {
+            case TypeKind::Bool:
+            case TypeKind::Int32:
+            case TypeKind::Int64:
+            case TypeKind::Float32:
+            case TypeKind::Float64:
+            case TypeKind::Char8:
+            case TypeKind::Int8:
+            case TypeKind::Int16:
+            case TypeKind::Any:
+                return true;
+            default:
+                return false;
+        }
     }
 
   private:
@@ -382,6 +406,7 @@ class TypeDesc final {
 #endif
     TypeKind kind_;
     bool can_global_cache_ = false;
+    bool can_use_data_fill_ = false;
     Finalizer finalizer_ = nullptr;
     union {
         struct {

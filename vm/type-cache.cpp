@@ -237,6 +237,8 @@ const TypeDesc* TypeCache::GetClassdef(v2::Runtime* rt, const smx_rtti_classdef*
 
     std::vector<uint32_t> heap_item_list;
     uint32_t current_offset = 0;
+
+    bool fillable = !is_class;
     for (uint32_t i = 0; i < num_fields; i++) {
         field_offsets[i] = current_offset + header_offset;
 
@@ -275,6 +277,8 @@ const TypeDesc* TypeCache::GetClassdef(v2::Runtime* rt, const smx_rtti_classdef*
             rt->ReportErrorNumber(SP_ERROR_RTTI);
             return nullptr;
         }
+
+        fillable &= field_td->can_use_data_fill();
     }
 
     // Allocate heap_item_offsets buffer.
@@ -288,7 +292,7 @@ const TypeDesc* TypeCache::GetClassdef(v2::Runtime* rt, const smx_rtti_classdef*
     std::span<uint32_t> heap_item_offsets(heap_offsets, heap_item_list.size());
 
     // Update placeholder with computed offsets.
-    td->init_clsdef(current_offset, field_offsets, heap_item_offsets);
+    td->init_clsdef(current_offset, field_offsets, heap_item_offsets, fillable);
 
     complete = true;
     return td;
