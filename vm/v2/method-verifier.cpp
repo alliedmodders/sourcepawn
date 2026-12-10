@@ -516,10 +516,10 @@ MethodVerifier::verifyOp(OPCODE op) {
         case OP_ADDR_S:
         {
             cell_t offset = readInt16();
-            markArgSlotWritten(offset);
             const TypeDesc* td = verifyStackOffset(offset);
             if (!td)
                 return false;
+            markArgSlotWritten(offset);
             if (td->IsCompositeValue())
                 return pushStack(td);
             if (td->IsReference())
@@ -541,10 +541,10 @@ MethodVerifier::verifyOp(OPCODE op) {
         case OP_STOR_S:
         {
             cell_t offset = readInt16();
-            markArgSlotWritten(offset);
             auto local = verifyStackOffset(offset);
             if (!local)
                 return false;
+            markArgSlotWritten(offset);
             const TypeDesc* td;
             if (!popStack(&td))
                 return false;
@@ -553,20 +553,20 @@ MethodVerifier::verifyOp(OPCODE op) {
 
         case OP_STOR_S_C: {
             cell_t offset = readInt16();
-            markArgSlotWritten(offset);
             readCell();
             auto local = verifyStackOffset(offset);
             if (!local)
                 return false;
+            markArgSlotWritten(offset);
             return ValidateStore(local, cell_type());
         }
 
         case OP_ZEROFILL_S: {
             cell_t offset = readInt16();
-            markArgSlotWritten(offset);
             auto td = verifyStackOffset(offset);
             if (!td)
                 return false;
+            markArgSlotWritten(offset);
             if (td->kind() != TypeKind::FlatArray && td->kind() != TypeKind::EnumStruct)
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
             return true;
