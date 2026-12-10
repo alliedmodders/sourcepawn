@@ -522,6 +522,8 @@ MethodVerifier::verifyOp(OPCODE op) {
                 return false;
             if (td->IsCompositeValue())
                 return pushStack(td);
+            if (td->IsReference())
+                return reportError(SP_ERROR_PARAM);
             return pushStack(rt_->GetReferenceType(td));
         }
 
@@ -1724,7 +1726,8 @@ bool MethodVerifier::verifyLocalSlots() {
             return false;
         if (td->slot_size() / sizeof(cell_t) > UINT16_MAX)
             return reportError(SP_ERROR_ARRAY_TOO_BIG);
-        // :TODO: forbid references
+        if (td->IsReference())
+            return reportError(SP_ERROR_FILE_FORMAT);
         local_types_[i] = td;
    }
    return true;
@@ -1756,7 +1759,7 @@ static bool ArrayStoreShapesMatch(const TypeDesc* dest, const TypeDesc* src) {
 }
 
 bool MethodVerifier::ValidateStore(const TypeDesc* dest, const TypeDesc* src, StoreContext ctx) {
-    if (dest->IsCompositeValue() && ctx == StoreContext::Store)
+    if ((dest->IsCompositeValue() || dest->IsReference()) && ctx == StoreContext::Store)
         return reportError(SP_ERROR_INVALID_INSTRUCTION);
 
     if (src->kind() == TypeKind::Null) {
