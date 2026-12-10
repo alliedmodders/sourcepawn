@@ -1380,7 +1380,7 @@ bool Runtime::CopyArrayOfObjects(cell_t src_addr, cell_t dest_addr) {
     Heap& heap = heap_;
     SpArray* src = heap.ToPhysAddr<SpArray*>(src_addr);
     SpArray* dest = heap.ToPhysAddr<SpArray*>(dest_addr);
-    if (!src) {
+    if (!src || !dest) {
         ReportErrorNumber(SP_ERROR_NULL_DEREF);
         return false;
     }

@@ -1320,7 +1320,7 @@ bool Interpreter::run_internal() {
                 uint16_t destreg = reader_.read<uint16_t>();
                 SpArray* src = heap_.ToPhysAddr<SpArray*>(vregs_[srcreg]);
                 SpArray* dest = heap_.ToPhysAddr<SpArray*>(vregs_[destreg]);
-                if (!src) {
+                if (!src || !dest) {
                     rt_->ReportErrorNumber(SP_ERROR_NULL_DEREF);
                     return false;
                 }
@@ -1340,7 +1340,7 @@ bool Interpreter::run_internal() {
                 uint16_t destreg = reader_.read<uint16_t>();
                 SpArray* src = heap_.ToPhysAddr<SpArray*>(vregs_[srcreg]);
                 SpArray* dest = heap_.ToPhysAddr<SpArray*>(vregs_[destreg]);
-                if (!src) {
+                if (!src || !dest) {
                     rt_->ReportErrorNumber(SP_ERROR_NULL_DEREF);
                     return false;
                 }
