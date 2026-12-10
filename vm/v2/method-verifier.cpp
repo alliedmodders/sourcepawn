@@ -1503,6 +1503,11 @@ const TypeDesc* MethodVerifier::verifyStackOffset(cell_t offset) {
             reportError(SP_ERROR_INSTRUCTION_PARAM);
             return nullptr;
         }
+        // The hidden varargs slot at -(formal_argc + 1) is reserved for OP_CALLVA.
+        if (arg_types_[arg_slot]->IsLegacyVarArgs()) {
+            reportError(SP_ERROR_INSTRUCTION_PARAM);
+            return nullptr;
+        }
         return arg_types_[arg_slot];
     } else {
         if (offset >= (cell_t)local_types_.size()) {
