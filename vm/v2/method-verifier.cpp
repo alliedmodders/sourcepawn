@@ -519,6 +519,10 @@ MethodVerifier::verifyOp(OPCODE op) {
             const TypeDesc* td = verifyStackOffset(offset);
             if (!td)
                 return false;
+            // Composite arguments are passed as a pointer. Taking the address
+            // of the pointer is not supported.
+            if (offset < 0 && td->IsCompositeValue())
+                return reportError(SP_ERROR_PARAM);
             markArgSlotWritten(offset);
             if (td->IsCompositeValue())
                 return pushStack(td);
