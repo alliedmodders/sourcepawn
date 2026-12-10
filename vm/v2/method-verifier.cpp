@@ -116,6 +116,38 @@ MethodVerifier::verify() {
     return graph_;
 }
 
+static bool IsCellPod(const TypeDesc* td) {
+    switch (td->kind()) {
+        case TypeKind::Bool:
+        case TypeKind::Int32:
+        case TypeKind::Float32:
+        case TypeKind::Any:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static bool IsByteSized(const TypeDesc* td) {
+    return td->kind() == TypeKind::Char8 || td->IsInt8();
+}
+
+static bool CanAliasArraysOf(const TypeDesc* formal_elt, const TypeDesc* arg_elt) {
+    if (formal_elt == arg_elt)
+        return true;
+    return IsCellPod(formal_elt) && IsCellPod(arg_elt);
+}
+
+static bool AreCompatiblePodArrayElts(const TypeDesc* a, const TypeDesc* b) {
+    if (a == b)
+        return true;
+    if (IsCellPod(a) && IsCellPod(b))
+        return true;
+    if (IsByteSized(a) && IsByteSized(b))
+        return true;
+    return false;
+}
+
 bool
 MethodVerifier::verifyOp(OPCODE op) {
     VerifyData* v = block_->data<VerifyData>();
@@ -297,9 +329,7 @@ MethodVerifier::verifyOp(OPCODE op) {
                 if (base->array_elt()->IsArrayish())
                     return reportError(SP_ERROR_INVALID_INSTRUCTION);
 
-                if (base->IsFlatArray())
-                    return pushStack(rt_->GetSliceType(base->array_elt()));
-                return pushStack(base);
+                return pushStack(rt_->GetSliceType(base->array_elt()));
             }
 
             // We don't allow computing an address into a non-flat array. This,
@@ -822,8 +852,15 @@ MethodVerifier::verifyOp(OPCODE op) {
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
             if (src->array_size() > dest->array_size())
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
+            if (src->array_elt()->IsHeapItem() != dest->array_elt()->IsHeapItem())
+                return reportError(SP_ERROR_INSTRUCTION_PARAM);
             if (src->array_elt()->element_size() != dest->array_elt()->element_size())
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
+
+            // Element types must be memory layout compatible. Note: if we ever
+            // add inheritance, double check this logic.
+            if (dest->array_elt()->IsHeapItem())
+                return ValidateStore(dest->array_elt(), src->array_elt());
             return true;
         }
 
@@ -1096,8 +1133,20 @@ MethodVerifier::verifyOp(OPCODE op) {
 
             if (base->array_elt()->IsArrayish() || td->array_elt()->IsArrayish())
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
-            if (base->array_elt()->element_size() != td->array_elt()->element_size())
+
+            const TypeDesc* base_elt = base->array_elt();
+            const TypeDesc* td_elt = td->array_elt();
+
+            if (base_elt->IsHeapItem() != td_elt->IsHeapItem())
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
+
+            if (base_elt->IsHeapItem()) {
+                if (base_elt != td_elt)
+                    return reportError(SP_ERROR_INSTRUCTION_PARAM);
+            } else {
+                if (!AreCompatiblePodArrayElts(base_elt, td_elt))
+                    return reportError(SP_ERROR_INSTRUCTION_PARAM);
+            }
 
             return pushStack(td);
         }
@@ -1501,28 +1550,6 @@ MethodVerifier::verifyParamCount(uint32_t nparams) {
     if (nparams > SP_MAX_CALL_ARGUMENTS)
         return reportError(SP_ERROR_INSTRUCTION_PARAM);
     return true;
-}
-
-static bool IsCellPod(const TypeDesc* td) {
-    switch (td->kind()) {
-        case TypeKind::Bool:
-        case TypeKind::Int32:
-        case TypeKind::Float32:
-        case TypeKind::Any:
-            return true;
-        default:
-            return false;
-    }
-}
-
-static bool IsByteSized(const TypeDesc* td) {
-    return td->kind() == TypeKind::Char8 || td->IsInt8();
-}
-
-static bool CanAliasArraysOf(const TypeDesc* formal_elt, const TypeDesc* arg_elt) {
-    if (formal_elt == arg_elt)
-        return true;
-    return IsCellPod(formal_elt) && IsCellPod(arg_elt);
 }
 
 bool MethodVerifier::ValidateFlatArrayArg(const TypeDesc* formal, const TypeDesc* arg,
