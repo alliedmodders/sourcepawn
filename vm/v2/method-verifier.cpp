@@ -570,7 +570,9 @@ MethodVerifier::verifyOp(OPCODE op) {
             auto td = verifyStackOffset(offset);
             if (!td)
                 return false;
-            markArgSlotWritten(offset);
+            // Do not allow zero-filling argument space.
+            if (offset < 0)
+                return reportError(SP_ERROR_INSTRUCTION_PARAM);
             if (td->kind() != TypeKind::FlatArray && td->kind() != TypeKind::EnumStruct)
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
             return true;
