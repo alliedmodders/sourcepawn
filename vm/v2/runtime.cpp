@@ -1365,13 +1365,13 @@ bool Runtime::CopyArrayFlatA(cell_t src_addr, cell_t dest_addr, uint32_t count) 
             return false;
         }
 
+        if (new_item)
+            new_item->AddRef();
+
         if (auto old_item = heap.ToPhysAddr<HeapItem*>(dest[i]))
             old_item->Release();
 
         dest[i] = src[i];
-
-        if (new_item)
-            new_item->AddRef();
     }
     return true;
 }
@@ -1399,13 +1399,13 @@ bool Runtime::CopyArrayOfObjects(cell_t src_addr, cell_t dest_addr) {
             return false;
         }
 
+        if (new_item)
+            new_item->AddRef();
+
         if (auto old_item = heap.ToPhysAddr<HeapItem*>(dest_data[i]))
             old_item->Release();
 
         dest_data[i] = src_data[i];
-
-        if (new_item)
-            new_item->AddRef();
     }
     return true;
 }

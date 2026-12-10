@@ -525,11 +525,11 @@ bool Interpreter::run_internal() {
                         rt_->ReportErrorNumber(SP_ERROR_SLICE_ESCAPE);
                         return false;
                     }
+                    if (new_item)
+                        new_item->AddRef();
                     if (auto old_item = rt_->heap().ToPhysAddr<HeapItem*>(dest[i]))
                         old_item->Release();
                     dest[i] = src[i];
-                    if (new_item)
-                        new_item->AddRef();
                 }
                 break;
             }
@@ -1359,11 +1359,11 @@ bool Interpreter::run_internal() {
                         rt_->ReportErrorNumber(SP_ERROR_SLICE_ESCAPE);
                         return false;
                     }
+                    if (new_item)
+                        new_item->AddRef();
                     if (auto old_item = heap_.ToPhysAddr<HeapItem*>(dest_data[i]))
                         old_item->Release();
                     dest_data[i] = src_data[i];
-                    if (new_item)
-                        new_item->AddRef();
                 }
                 break;
             }
