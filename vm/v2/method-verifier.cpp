@@ -148,6 +148,12 @@ static bool AreCompatiblePodArrayElts(const TypeDesc* a, const TypeDesc* b) {
     return false;
 }
 
+static constexpr uint32_t kMethodClosureFlags = kRttiMethod_Closure | kRttiMethod_HasUpvars;
+
+static inline bool IsClosure(const smx_rtti_method* method) {
+    return !!(method->flags & kMethodClosureFlags);
+}
+
 bool
 MethodVerifier::verifyOp(OPCODE op) {
     VerifyData* v = block_->data<VerifyData>();
@@ -737,7 +743,7 @@ MethodVerifier::verifyOp(OPCODE op) {
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
 
             auto raw_method = smx_->GetMethod(method_index);
-            if (raw_method->flags & kRttiMethod_HasUpvars)
+            if (raw_method->flags & (kRttiMethod_HasUpvars | kRttiMethod_Closure))
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
 
             auto sig = method->signature();
@@ -1167,8 +1173,12 @@ MethodVerifier::verifyOp(OPCODE op) {
             const smx_rtti_method* target = smx_->GetMethod(method_index);
             if (!target)
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
-            if (!(target->flags & kRttiMethod_Closure))
+
+            if ((target->flags & kMethodClosureFlags) != kMethodClosureFlags ||
+                (target->flags & (kRttiMethod_Native | kRttiMethod_Ctor)))
+            {
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
+            }
 
             const TypeDesc* closure_td = rt_->LoadClosureType(method_index);
             if (!closure_td)
@@ -1698,8 +1708,14 @@ bool MethodVerifier::verifyLocalSlots() {
     for (uint32_t i = 0; i < arg_count_; i++)
         arg_types_[i] = sig->args()[i];
 
-    if (!method_->locals)
+    if (IsClosure(method_) && (method_->flags & kMethodClosureFlags) != kMethodClosureFlags)
+        return reportError(SP_ERROR_FILE_FORMAT);
+
+    if (!method_->locals) {
+        if (IsClosure(method_))
+            return reportError(SP_ERROR_FILE_FORMAT);
         return true;
+    }
 
     auto parser = rt_->image()->GetTypeParser(method_->locals);
 
@@ -1707,7 +1723,10 @@ bool MethodVerifier::verifyLocalSlots() {
     {
         uint8_t b;
         if (parser.GetByte(&b)) {
-            if (b == cb::kClosureSlots) {
+            bool has_closure_slots = (b == cb::kClosureSlots);
+            if (has_closure_slots != IsClosure(method_))
+                return reportError(SP_ERROR_FILE_FORMAT);
+            if (has_closure_slots) {
                 parser.NextByte();
                 uint16_t upvar_count;
                 if (!parser.ReadUint16(&upvar_count))
@@ -1720,8 +1739,6 @@ bool MethodVerifier::verifyLocalSlots() {
                         return false;
                     upvar_types_[i] = td;
                 }
-            } else if (method_->flags & kRttiMethod_HasUpvars) {
-                return reportError(SP_ERROR_INSTRUCTION_PARAM);
             }
         }
     }

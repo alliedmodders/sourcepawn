@@ -1015,24 +1015,44 @@ const TypeDesc* Runtime::LoadMethodSignature(uint32_t method_index) {
 
 const TypeDesc* Runtime::LoadClosureType(uint32_t method_index) {
     const smx_rtti_method* method = image_->GetMethod(method_index);
-    if (!method || !method->locals)
+    if (!method) {
+        ReportError("invalid method index");
         return nullptr;
+    }
+
+    // A closure method must be a scripted, non-constructor function, and the
+    // Closure and HasUpvars flags must both be set. (The compiler relaxes the
+    // calling convention of functions that capture nothing, so a method with
+    // these flags always has at least one upvar in well-formed images.)
+    if (method->flags & (kRttiMethod_Native | kRttiMethod_Ctor)) {
+        ReportErrorNumber(SP_ERROR_RTTI);
+        return nullptr;
+    }
+    static constexpr uint32_t kClosureFlags = kRttiMethod_Closure | kRttiMethod_HasUpvars;
+    if ((method->flags & kClosureFlags) != kClosureFlags) {
+        ReportErrorNumber(SP_ERROR_RTTI);
+        return nullptr;
+    }
+    if (!method->locals) {
+        ReportError("closure method has no locals");
+        return nullptr;
+    }
 
     const TypeDesc* signature = LoadMethodSignature(method_index);
     if (!signature)
         return nullptr;
 
-    if (!(method->flags & kRttiMethod_HasUpvars)) {
-        ReportError("method signature has ClosureSlots but missing HasUpvars flag");
-        return nullptr;
-    }
     FastRtti parser = image_->GetTypeParser(method->locals);
     uint8_t b;
-    if (!parser.GetNextByte(&b) || b != cb::kClosureSlots)
+    if (!parser.GetNextByte(&b) || b != cb::kClosureSlots) {
+        ReportError("closure method locals must begin with ClosureSlots");
         return nullptr;
+    }
     uint16_t num_upvars;
-    if (!parser.ReadUint16(&num_upvars))
+    if (!parser.ReadUint16(&num_upvars)) {
+        ReportError("invalid upvar count in closure method");
         return nullptr;
+    }
 
     std::vector<const TypeDesc*> upvar_types;
     upvar_types.reserve(num_upvars);
