@@ -187,7 +187,6 @@ class TypeDesc final {
             case TypeKind::Function:
             case TypeKind::Array:
             case TypeKind::FixedArray:
-            case TypeKind::FlatArray:
             case TypeKind::Object:
             case TypeKind::TopObject:
                 return sizeof(uint32_t);
