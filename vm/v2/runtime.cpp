@@ -1137,11 +1137,30 @@ const TypeDesc* Runtime::GetArrayType(const TypeDesc* elt) {
     return env_->types()->GetArray(elt);
 }
 
+// Cap at 2^29 bytes to leave slack for small add operations to not overflow.
+static constexpr uint64_t kMaxArrayBytes = INT_MAX / 4;
+
+static inline bool IsValidArraySize(uint32_t size, uint32_t elt_size) {
+    if (!IsUintMultiplySafe(size, elt_size))
+        return false;
+    if (size * elt_size > kMaxArrayBytes)
+        return false;
+    return true;
+}
+
 const TypeDesc* Runtime::GetFixedArrayType(const TypeDesc* elt, uint32_t size) {
+    if (!IsValidArraySize(size, elt->element_size())) {
+        ReportErrorNumber(SP_ERROR_RTTI);
+        return nullptr;
+    }
     return env_->types()->GetFixedArray(elt, size);
 }
 
 const TypeDesc* Runtime::GetFlatArrayType(const TypeDesc* elt, uint32_t size) {
+    if (!IsValidArraySize(size, elt->element_size())) {
+        ReportErrorNumber(SP_ERROR_RTTI);
+        return nullptr;
+    }
     return env_->types()->GetFlatArray(elt, size);
 }
 
