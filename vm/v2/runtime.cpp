@@ -860,10 +860,14 @@ const TypeDesc* Runtime::LoadType(FastRtti& parser) {
             return GetPrimitiveType(TypeKind::Int32);
         case cb::kEnum: {
             uint32_t index;
-            if (!parser.ReadUint32_Leb128(&index))
+            if (!parser.ReadUint32_Leb128(&index)) {
                 ReportError("invalid type data");
-            if (index >= image_->rtti_enums()->row_count)
+                return nullptr;
+            }
+            if (!image_->rtti_enums() || index >= image_->rtti_enums()->row_count) {
                 ReportError("invalid enum index in type data");
+                return nullptr;
+            }
             // Rewrite to int32 for now.
             return GetPrimitiveType(TypeKind::Int32);
         }
