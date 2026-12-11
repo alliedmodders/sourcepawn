@@ -1134,6 +1134,10 @@ const TypeDesc* Runtime::GetPrimitiveType(TypeKind kind) {
 }
 
 const TypeDesc* Runtime::GetArrayType(const TypeDesc* elt) {
+    if (elt->IsFlatArray()) {
+        ReportErrorNumber(SP_ERROR_RTTI);
+        return nullptr;
+    }
     return env_->types()->GetArray(elt);
 }
 
@@ -1149,6 +1153,10 @@ static inline bool IsValidArraySize(uint32_t size, uint32_t elt_size) {
 }
 
 const TypeDesc* Runtime::GetFixedArrayType(const TypeDesc* elt, uint32_t size) {
+    if (elt->IsFlatArray()) {
+        ReportErrorNumber(SP_ERROR_RTTI);
+        return nullptr;
+    }
     if (!IsValidArraySize(size, elt->element_size())) {
         ReportErrorNumber(SP_ERROR_RTTI);
         return nullptr;
@@ -1157,6 +1165,10 @@ const TypeDesc* Runtime::GetFixedArrayType(const TypeDesc* elt, uint32_t size) {
 }
 
 const TypeDesc* Runtime::GetFlatArrayType(const TypeDesc* elt, uint32_t size) {
+    if (elt->IsFlatArray()) {
+        ReportErrorNumber(SP_ERROR_RTTI);
+        return nullptr;
+    }
     if (!IsValidArraySize(size, elt->element_size())) {
         ReportErrorNumber(SP_ERROR_RTTI);
         return nullptr;
