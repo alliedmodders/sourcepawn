@@ -71,6 +71,10 @@ bool SemaContext::BindType(const token_pos_t& pos, typeinfo_t* ti) {
             return false;
         }
     } else if (ti->reference) {
+        if (ti->type->isHeapItem() || ti->type->isLegacyFunction()) {
+            report(pos, 494) << ti->type;
+            return false;
+        }
         ti->type = cc_.types()->defineReference(ti->type);
     }
 

@@ -1,0 +1,5 @@
+(25) : error 494: cannot create a reference to type 'Box'
+(26) : error 494: cannot create a reference to type 'Box'
+(27) : error 494: cannot create a reference to type 'function int()'
+(28) : error 494: cannot create a reference to type 'function void()'
+(29) : error 494: cannot create a reference to type 'MyCallback'
