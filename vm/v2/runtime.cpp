@@ -453,13 +453,19 @@ ScriptedInvoker* Runtime::GetScriptedInvoker(funcid_t func_id) {
     return GetFunctionByMethodIndex(method_index);
 }
 
+// Legacy C++ API cannot use closures, natives, or ctors.
+static constexpr int kOldApiIncompatMethodFlags =
+    kRttiMethod_Closure |
+    kRttiMethod_HasUpvars |
+    kRttiMethod_Native |
+    kRttiMethod_Ctor;
+
 ScriptedInvoker* Runtime::GetFunctionByMethodIndex(uint32_t method_index) {
     if (method_index >= image_->rtti_methods()->row_count)
         return nullptr;
 
-    // Legacy C++ API cannot use closures.
     const smx_rtti_method* method = image_->GetMethod(method_index);
-    if (method && (method->flags & (kRttiMethod_Closure | kRttiMethod_HasUpvars)))
+    if (method && (method->flags & kOldApiIncompatMethodFlags))
         return nullptr;
 
     if (method_index >= entrypoints_.size())
@@ -480,7 +486,20 @@ IPluginFunction* Runtime::GetFunctionByName(const char* public_name) {
 }
 
 Handle<SpFunction> Runtime::CastFunctionId(funcid_t id, const TypeDesc* td) {
+    // A funcid encodes the method index as (index << 1) | 1. Reject anything
+    // else so an id can never alias a different method.
+    if (!(id & 1)) {
+        ReportErrorNumber(SP_ERROR_PARAM);
+        return {};
+    }
+
     uint32_t method_index = id >> 1;
+
+    const smx_rtti_method* raw = image_->GetMethod(method_index);
+    if (!raw || (raw->flags & kOldApiIncompatMethodFlags)) {
+        ReportErrorNumber(SP_ERROR_PARAM);
+        return {};
+    }
 
     auto callee = AcquireMethod(method_index);
     if (!callee || callee->signature() != td || callee->IsClosure()) {

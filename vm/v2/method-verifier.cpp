@@ -148,6 +148,12 @@ static bool AreCompatiblePodArrayElts(const TypeDesc* a, const TypeDesc* b) {
     return false;
 }
 
+static constexpr int kLoadFnIncompatMethodFlags =
+    kRttiMethod_Closure |
+    kRttiMethod_HasUpvars |
+    kRttiMethod_Native |
+    kRttiMethod_Ctor;
+
 bool
 MethodVerifier::verifyOp(OPCODE op) {
     VerifyData* v = block_->data<VerifyData>();
@@ -961,7 +967,7 @@ MethodVerifier::verifyOp(OPCODE op) {
             const smx_rtti_method* target = smx_->GetMethod(method_index);
             if (!target)
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
-            if (target->flags & kRttiMethod_HasUpvars)
+            if (target->flags & kLoadFnIncompatMethodFlags)
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
             const TypeDesc* td = rt_->LoadMethodSignature(method_index);
             if (!td)
