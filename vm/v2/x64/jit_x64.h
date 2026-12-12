@@ -99,7 +99,6 @@ class Compiler : public CompilerBase
     void EmitSliceFlat(const SliceFlatArgs& op) override;
     void EmitIdxAddr(const IdxAddrArgs& args) override;
     void EmitCopyArray(LLOp op, uint16_t src_reg, uint16_t dest_reg, uint32_t bytes) override;
-    void EmitCopyArrayFlatA(uint16_t src_reg, uint16_t dest_reg, uint32_t count) override;
     void EmitCopyArrayA(uint16_t src_reg, uint16_t dest_reg) override;
     void EmitCopyObj(uint16_t src_reg, uint16_t dest_reg, uint32_t bytes) override;
     void EmitArrayToFlat(uint16_t src_reg, uint16_t dest_reg) override;

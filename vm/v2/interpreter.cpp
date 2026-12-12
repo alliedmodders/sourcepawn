@@ -511,29 +511,6 @@ bool Interpreter::run_internal() {
                 memcpy(dest, src, bytes);
                 break;
             }
-            case LL_COPYARRAY_FLAT_A: {
-                uint32_t count = reader_.read<uint32_t>();
-                uint16_t src_reg = reader_.read<uint16_t>();
-                uint16_t dest_reg = reader_.read<uint16_t>();
-
-                cell_t* src = rt_->heap().ToPhysAddr<cell_t*>(vregs_[src_reg]);
-                cell_t* dest = rt_->heap().ToPhysAddr<cell_t*>(vregs_[dest_reg]);
-
-                for (uint32_t i = 0; i < count; i++) {
-                    auto new_item = rt_->heap().ToPhysAddr<HeapItem*>(src[i]);
-                    if (new_item && new_item->td->kind() == TypeKind::ArraySlice) {
-                        rt_->ReportErrorNumber(SP_ERROR_SLICE_ESCAPE);
-                        return false;
-                    }
-                    if (new_item)
-                        new_item->AddRef();
-                    if (auto old_item = rt_->heap().ToPhysAddr<HeapItem*>(dest[i]))
-                        old_item->Release();
-                    dest[i] = src[i];
-                }
-                break;
-            }
-
             case LL_FILLARRAY_FLAT: {
                 uint32_t data_offs = reader_.read<uint32_t>();
                 uint32_t pad_bytes = reader_.read<uint32_t>();

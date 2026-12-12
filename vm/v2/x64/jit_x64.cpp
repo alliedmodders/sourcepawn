@@ -1560,13 +1560,6 @@ void Compiler::EmitCopyArray(LLOp op, uint16_t src_reg, uint16_t dest_reg, uint3
     }
 }
 
-void Compiler::EmitCopyArrayFlatA(uint16_t src_reg, uint16_t dest_reg, uint32_t count) {
-    __ movl(ArgReg3, count);
-    __ movl(ArgReg2, RegAddr(dest_reg));
-    __ movl(ArgReg1, RegAddr(src_reg));
-    CallRtForBool(&Runtime::CopyArrayFlatA, 3);
-}
-
 void Compiler::EmitCopyArrayA(uint16_t src_reg, uint16_t dest_reg) {
     __ movl(ArgReg2, RegAddr(dest_reg));
     __ movl(ArgReg1, RegAddr(src_reg));

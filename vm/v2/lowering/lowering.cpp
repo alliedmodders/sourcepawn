@@ -787,7 +787,6 @@ void MethodLowerer::LowerInstruction(OPCODE op) {
 
             const TypeDesc* src = src_node->type;
             const TypeDesc* dest = dest_node->type;
-            bool heap_item = dest->array_elt()->IsHeapItem();
             uint32_t bytes = src->array_size() * dest->array_elt()->element_size();
 
             if (dest->IsFlatArray() || src->IsFlatArray()) {
@@ -802,20 +801,17 @@ void MethodLowerer::LowerInstruction(OPCODE op) {
                     emit(LL_ARRAY_TO_FLAT, dest_reg, flat_dest_reg);
                 }
 
-                if (heap_item)
-                    emit(LL_COPYARRAY_FLAT_A, src->array_size(), flat_src_reg, flat_dest_reg);
-                else
-                    emit(LL_COPYARRAY_FLAT, bytes, flat_src_reg, flat_dest_reg);
+                assert(!dest->array_elt()->IsHeapItem());
+                emit(LL_COPYARRAY_FLAT, bytes, flat_src_reg, flat_dest_reg);
 
                 if (!src->IsFlatArray())
                     FreeReg(flat_src_reg);
                 if (!dest->IsFlatArray())
                     FreeReg(flat_dest_reg);
+            } else if (dest->array_elt()->IsHeapItem()) {
+                emit(LL_COPYARRAY_A, src_reg, dest_reg);
             } else {
-                if (heap_item)
-                    emit(LL_COPYARRAY_A, src_reg, dest_reg);
-                else
-                    emit(LL_COPYARRAY, bytes, src_reg, dest_reg);
+                emit(LL_COPYARRAY, bytes, src_reg, dest_reg);
             }
             FreeReg(src_reg);
             FreeReg(dest_reg);
@@ -2231,12 +2227,10 @@ void MethodLowerer::LowerUpvarCopy(const TypeDesc* closure_td, const TypeDesc* u
         VReg slot_addr_reg = AllocateTemp(upvar_td);
         emit(LL_ADDR_UPVAR, UpvarArgs{offset, closure_reg.index, slot_addr_reg.index});
         if (upvar_td->kind() == TypeKind::FlatArray) {
-            if (upvar_td->array_elt()->IsHeapItem()) {
-                emit(LL_COPYARRAY_FLAT_A, upvar_td->array_size(), val_reg, slot_addr_reg);
-            } else {
-                uint32_t bytes = upvar_td->array_size() * upvar_td->array_elt()->element_size();
-                emit(LL_COPYARRAY_FLAT, bytes, val_reg, slot_addr_reg);
-            }
+            // A flat array can never hold heap items (see GetFlatArrayType).
+            assert(!upvar_td->array_elt()->IsHeapItem());
+            uint32_t bytes = upvar_td->array_size() * upvar_td->array_elt()->element_size();
+            emit(LL_COPYARRAY_FLAT, bytes, val_reg, slot_addr_reg);
         } else if (upvar_td->kind() == TypeKind::EnumStruct) {
             emit(LL_COPYOBJ, upvar_td->cls_size(), val_reg, slot_addr_reg);
         } else {
