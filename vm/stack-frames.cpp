@@ -271,7 +271,7 @@ FrameIterator::FilePath() const {
 
     ucell_t cip = frame_cursor_->cip();
     if (cip == kInvalidCip)
-        return frame_cursor_->method()->GetFilePath();
+        return frame_cursor_->method()->GetFilePath(runtime_);
 
     return runtime_->image()->LookupFile(cip);
 }
@@ -288,7 +288,7 @@ FrameIterator::FunctionName() const {
     }
 
     if (IsScriptedFrame()) {
-        return frame_cursor_->method()->GetName();
+        return frame_cursor_->method()->GetName(runtime_);
     }
 
     return nullptr;

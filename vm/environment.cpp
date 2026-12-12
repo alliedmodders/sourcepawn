@@ -403,7 +403,7 @@ bool Environment::Invoke(v2::Runtime* cx, Handle<SpFunction> fn, uint32_t frm, c
 
     // The JIT performs its own validation. Handle the interpreter here.
     {
-        if (!method->Validate())
+        if (!method->Validate(cx))
             return false;
     }
 

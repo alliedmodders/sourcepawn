@@ -95,7 +95,7 @@ bool ScriptedInvoker::Invoke(const CallArgs& args, cell_t* result) {
         env->ReportError(SP_ERROR_NOT_RUNNABLE);
         return false;
     }
-    if (!AcquireMethod()->Validate()) {
+    if (!AcquireMethod()->Validate(context_)) {
         return false;
     }
     if (args.error) {

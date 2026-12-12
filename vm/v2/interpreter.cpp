@@ -86,7 +86,7 @@ namespace sp::v2 {
 bool Interpreter::Run(Runtime* cx, Handle<SpFunction> fn, uint32_t frm, cell_t* rval) {
     auto* method = fn->method;
     if (!method->llcode()) {
-        ke::RefPtr<ControlFlowGraph> graph = method->BuildGraph();
+        ke::RefPtr<ControlFlowGraph> graph = method->BuildGraph(cx);
         if (!graph)
             return false;
         std::unique_ptr<LLCode> code = LowerMethod(graph, method);
@@ -832,7 +832,7 @@ bool Interpreter::run_internal() {
                 uint32_t method_index = reader_.read<uint32_t>();
                 uint16_t dest = reader_.read<uint16_t>();
                 auto method = rt_->AcquireMethod(method_index);
-                Handle<SpFunction> fn = method->GetFunction();
+                Handle<SpFunction> fn = method->GetFunction(rt_);
                 if (!fn)
                     return false;
                 vregs_[dest] = rt_->heap().ToLocalAddr(fn.release());
@@ -1051,11 +1051,11 @@ bool Interpreter::run_internal() {
                 uint8_t nargs = reader_.read<uint8_t>();
                 uint16_t dest = reader_.read<uint16_t>();
 
-                if (!target->Validate())
+                if (!target->Validate(rt_))
                     return false;
 
                 if (!target->llcode()) {
-                    ke::RefPtr<ControlFlowGraph> graph = target->BuildGraph();
+                    ke::RefPtr<ControlFlowGraph> graph = target->BuildGraph(rt_);
                     if (!graph)
                         return false;
                     std::unique_ptr<LLCode> code = LowerMethod(graph, target.get());
@@ -1081,7 +1081,7 @@ bool Interpreter::run_internal() {
                     new_vregs[i] = vregs_[arg_reg];
                 }
 
-                SpFunction* callee = (op == LL_CALLI) ? indirect_callee : target->GetFunction().get();
+                SpFunction* callee = (op == LL_CALLI) ? indirect_callee : target->GetFunction(rt_).get();
                 InterpFrame* frame = new (rt_->heap().ToPhysAddr<uint8_t*>(frame_base))
                     InterpFrame(callee, rt_, &insn_begin,
                                 reader_.cursor(), dest, frm_);

@@ -29,7 +29,7 @@ using namespace SourcePawn;
 void DumpTool::DumpLoweredCode(uint32_t method_index) {
     ke::RefPtr<MethodInfo> method = runtime_->AcquireMethod(method_index);
     if (!method->llcode()) {
-        ke::RefPtr<ControlFlowGraph> graph = method->BuildGraph();
+        ke::RefPtr<ControlFlowGraph> graph = method->BuildGraph(runtime_);
         if (!graph) {
             fprintf(stdout, "    <failed to build graph for lowered code>\n");
             return;
