@@ -985,6 +985,10 @@ const TypeDesc* Runtime::LoadType(FastRtti& parser) {
                 ReportError("Invalid type data");
                 return nullptr;
             }
+            if (!image_->rtti_typesets() || index >= image_->rtti_typesets()->row_count) {
+                ReportError("invalid typeset index in type data");
+                return nullptr;
+            }
             return GetPrimitiveType(TypeKind::Int32);
         }
         default:
