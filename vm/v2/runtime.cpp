@@ -79,9 +79,12 @@ Runtime::~Runtime() {
 }
 
 void Runtime::ClearCachedValues() {
-    methods_.clear();
+    // Anything that can drop a reference to a function object must go first,
+    // since a closure's upvars can only be released while its MethodInfo is
+    // still reachable.
     entrypoints_.clear();
     heap_scopes_.clear();
+    methods_.clear();
 }
 
 bool Runtime::Initialize() {
@@ -257,6 +260,9 @@ RefPtr<MethodInfo> Runtime::AcquireMethod(uint32_t method_index) {
         return nullptr;
 
     RefPtr<MethodInfo> method = new MethodInfo(this, method_index, signature);
+
+    if (!method->ParseMetadata())
+        return nullptr;
 
     // Grab the lock before linking code in, since the watchdog timer will look
     // at this list on another thread.
@@ -451,6 +457,12 @@ ScriptedInvoker* Runtime::GetScriptedInvoker(funcid_t func_id) {
 ScriptedInvoker* Runtime::GetFunctionByMethodIndex(uint32_t method_index) {
     if (method_index >= image_->rtti_methods()->row_count)
         return nullptr;
+
+    // Legacy C++ API cannot use closures.
+    const smx_rtti_method* method = image_->GetMethod(method_index);
+    if (method && (method->flags & (kRttiMethod_Closure | kRttiMethod_HasUpvars)))
+        return nullptr;
+
     if (method_index >= entrypoints_.size())
         entrypoints_.resize(method_index + 1);
     if (!entrypoints_[method_index])
@@ -472,7 +484,7 @@ Handle<SpFunction> Runtime::CastFunctionId(funcid_t id, const TypeDesc* td) {
     uint32_t method_index = id >> 1;
 
     auto callee = AcquireMethod(method_index);
-    if (!callee || callee->signature() != td) {
+    if (!callee || callee->signature() != td || callee->IsClosure()) {
         ReportErrorNumber(SP_ERROR_PARAM);
         return {};
     }
@@ -481,11 +493,11 @@ Handle<SpFunction> Runtime::CastFunctionId(funcid_t id, const TypeDesc* td) {
 }
 
 Handle<SpFunction> Runtime::NewClosure(const TypeDesc* td, MethodInfo* method) {
-    auto fn = heap_.New<SpFunction>(td, td->closure_upvar_size());
+    auto fn = heap_.New<SpFunction>(td, method->upvar_table_size());
     if (!fn)
         return nullptr;
     fn->method = method;
-    memset(fn->upvars(), 0, td->closure_upvar_size());
+    memset(fn->upvars(), 0, method->upvar_table_size());
     return fn;
 }
 
@@ -1011,59 +1023,6 @@ const TypeDesc* Runtime::LoadMethodSignature(uint32_t method_index) {
 
     auto parser = image_->GetTypeParser(method->signature);
     return LoadFunctionSignature(parser, (method->flags & kRttiMethod_Native) != 0);
-}
-
-const TypeDesc* Runtime::LoadClosureType(uint32_t method_index) {
-    const smx_rtti_method* method = image_->GetMethod(method_index);
-    if (!method) {
-        ReportError("invalid method index");
-        return nullptr;
-    }
-
-    // A closure method must be a scripted, non-constructor function, and the
-    // Closure and HasUpvars flags must both be set. (The compiler relaxes the
-    // calling convention of functions that capture nothing, so a method with
-    // these flags always has at least one upvar in well-formed images.)
-    if (method->flags & (kRttiMethod_Native | kRttiMethod_Ctor)) {
-        ReportErrorNumber(SP_ERROR_RTTI);
-        return nullptr;
-    }
-    static constexpr uint32_t kClosureFlags = kRttiMethod_Closure | kRttiMethod_HasUpvars;
-    if ((method->flags & kClosureFlags) != kClosureFlags) {
-        ReportErrorNumber(SP_ERROR_RTTI);
-        return nullptr;
-    }
-    if (!method->locals) {
-        ReportError("closure method has no locals");
-        return nullptr;
-    }
-
-    const TypeDesc* signature = LoadMethodSignature(method_index);
-    if (!signature)
-        return nullptr;
-
-    FastRtti parser = image_->GetTypeParser(method->locals);
-    uint8_t b;
-    if (!parser.GetNextByte(&b) || b != cb::kClosureSlots) {
-        ReportError("closure method locals must begin with ClosureSlots");
-        return nullptr;
-    }
-    uint16_t num_upvars;
-    if (!parser.ReadUint16(&num_upvars)) {
-        ReportError("invalid upvar count in closure method");
-        return nullptr;
-    }
-
-    std::vector<const TypeDesc*> upvar_types;
-    upvar_types.reserve(num_upvars);
-    for (uint16_t i = 0; i < num_upvars; i++) {
-        auto td = LoadType(parser);
-        if (!td)
-            return nullptr;
-        upvar_types.push_back(td);
-    }
-
-    return env_->types()->GetClosure(signature, upvar_types);
 }
 
 bool IsAllowedInNativeCall(const TypeDesc* td) {

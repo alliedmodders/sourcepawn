@@ -846,7 +846,7 @@ bool Interpreter::run_internal() {
                     rt_->ReportErrorNumber(SP_ERROR_NULL_DEREF);
                     return false;
                 }
-                if (fn->td->IsClosure()) {
+                if (fn->method->IsClosure()) {
                     rt_->ReportErrorNumber(SP_ERROR_PARAM);
                     return false;
                 }

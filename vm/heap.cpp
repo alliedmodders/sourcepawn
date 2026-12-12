@@ -48,8 +48,6 @@ static std::string DescribeType(const TypeDesc* td) {
             if (auto image = td->image())
                 return image->names() + td->cls()->name;
             return "object";
-        case TypeKind::Closure:
-            return "closure";
         case TypeKind::Function:
             return "function";
         default:

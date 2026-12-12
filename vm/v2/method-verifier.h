@@ -16,6 +16,7 @@
 #include <utils/bitset.h>
 #include "control-flow.h"
 #include "type-desc.h"
+#include "v2/method-info.h"
 
 namespace sp {
 namespace v2 {
@@ -35,9 +36,7 @@ class MethodVerifier final
     int32_t max_stack() const { return max_stack_; }
     uint32_t max_eval_stack_depth() const { return max_eval_stack_depth_; }
     uint32_t max_eval_stack_bytes() const { return max_eval_stack_bytes_; }
-    ke::FixedArray<const TypeDesc*>&& local_types() { return std::move(local_types_); }
     ke::FixedArray<const TypeDesc*>&& arg_types() { return std::move(arg_types_); }
-    ke::FixedArray<const TypeDesc*>&& upvar_types() { return std::move(upvar_types_); }
     BitSet&& mutated_args() { return std::move(mutated_args_); }
 
     const TypeDesc* cell_type() const;
@@ -134,7 +133,7 @@ class MethodVerifier final
     bool popStack(uint32_t num_operands);
     bool pushHeap(uint32_t num_cells);
 
-    bool verifyLocalSlots();
+    bool verifySignature();
 
     enum class StoreContext {
         Store,
@@ -149,9 +148,8 @@ class MethodVerifier final
     ke::RefPtr<ControlFlowGraph> graph_;
     Block* block_;
     const smx_rtti_method* method_ = nullptr;
-    ke::FixedArray<const TypeDesc*> local_types_;
     ke::FixedArray<const TypeDesc*> arg_types_;
-    ke::FixedArray<const TypeDesc*> upvar_types_;
+    ke::RefPtr<MethodInfo> self_;
     BitSet mutated_args_;
     std::vector<Block*> verify_joins_;
     const TypeDesc* return_type_ = nullptr;
