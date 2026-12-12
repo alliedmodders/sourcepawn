@@ -353,7 +353,9 @@ Type* TypeManager::defineReference(Type* inner) {
     if (auto it = ref_types_.find(inner); it != ref_types_.end())
         return it->second;
 
-    auto name = inner->declName()->str() + "&";
+    // Anonymous types (eg- function signatures) have no name.
+    Atom* inner_name = inner->declName();
+    auto name = inner_name ? inner_name->str() + "&" : std::string("anonymous&");
     Type* type = new Type(cc_.atom(name), TypeKind::Reference);
     type->setReference(inner);
 
