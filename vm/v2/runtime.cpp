@@ -1141,7 +1141,7 @@ const TypeDesc* Runtime::GetPrimitiveType(TypeKind kind) {
 }
 
 const TypeDesc* Runtime::GetArrayType(const TypeDesc* elt) {
-    if (elt->IsFlatArray()) {
+    if (elt->IsFlatArray() || !elt->element_size()) {
         ReportErrorNumber(SP_ERROR_RTTI);
         return nullptr;
     }
@@ -1152,6 +1152,8 @@ const TypeDesc* Runtime::GetArrayType(const TypeDesc* elt) {
 static constexpr uint64_t kMaxArrayBytes = INT_MAX / 4;
 
 static inline bool IsValidArraySize(uint32_t size, uint32_t elt_size) {
+    if (!elt_size)
+        return false;
     if (!IsUintMultiplySafe(size, elt_size))
         return false;
     if (size * elt_size > kMaxArrayBytes)
