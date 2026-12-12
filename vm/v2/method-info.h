@@ -1,4 +1,4 @@
-// vim: set sts=2 ts=8 sw=2 tw=99 et:
+// vim: set sts=4 ts=8 sw=4 tw=99 et:
 //
 // SPDX-License-Identifier: BSD-3-Clause
 //
@@ -12,6 +12,7 @@
 #include <amtl/am-fixedarray.h>
 #include <amtl/am-refcounting.h>
 #include <smx/smx-headers.h>
+#include <smx/smx-typeinfo.h>
 #include <sp_vm_types.h>
 #include "handle.h"
 #include "objects.h"
@@ -34,6 +35,12 @@ class MethodInfo final : public BaseMethodInfo
   public:
     MethodInfo(v2::Runtime* rt, uint32_t method_index, const TypeDesc* signature);
     ~MethodInfo() override;
+
+    // Decodes the method's local table.
+    bool ParseMetadata();
+
+    // Releases HeapItems in a closure's upvar slots.
+    void FinalizeClosure(SpFunction* fn) const;
 
     ke::RefPtr<ControlFlowGraph> BuildGraph() {
         InternalValidate();
@@ -64,8 +71,29 @@ class MethodInfo final : public BaseMethodInfo
     const TypeDesc* GetTypeOfLocal(cell_t offset) const;
     const ke::FixedArray<const TypeDesc*>& local_types() const { return local_types_; }
     const ke::FixedArray<const TypeDesc*>& arg_types() const { return arg_types_; }
-    const ke::FixedArray<const TypeDesc*>& upvar_types() const { return upvar_types_; }
     ke::FixedArray<int32_t>& local_offsets() { return local_offsets_; }
+
+    const ke::FixedArray<const TypeDesc*>& upvar_types() const {
+        assert(parsed_metadata_.value_or(false));
+        return upvar_types_;
+    }
+    const TypeDesc* upvar_type(uint32_t index) const {
+        assert(parsed_metadata_.value_or(false));
+        return upvar_types_[index];
+    }
+    uint32_t upvar_slot_offset(uint32_t index) const {
+        assert(parsed_metadata_.value_or(false));
+        return upvar_offsets_[index];
+    }
+    uint32_t upvar_table_size() const {
+        assert(parsed_metadata_.value_or(false));
+        return upvar_table_size_;
+    }
+
+    bool IsClosure() const {
+        assert(parsed_metadata_.value_or(false));
+        return upvar_table_size_ != 0;
+    }
 
     void SetMutatedArgs(BitSet&& mutated_args) { mutated_args_ = std::move(mutated_args); }
     const BitSet& mutated_args() const { return mutated_args_; }
@@ -91,6 +119,7 @@ class MethodInfo final : public BaseMethodInfo
 
     static size_t offsetOfCompiledFunction() { return offsetof(MethodInfo, jit_); }
     static size_t offsetOfMethodIndex() { return offsetof(MethodInfo, method_index_); }
+    static size_t offsetOfUpvarTableSize() { return offsetof(MethodInfo, upvar_table_size_); }
 
   private:
     void InternalValidate();
@@ -110,9 +139,12 @@ class MethodInfo final : public BaseMethodInfo
     ke::FixedArray<const TypeDesc*> local_types_;
     ke::FixedArray<const TypeDesc*> arg_types_;
     ke::FixedArray<const TypeDesc*> upvar_types_;
+    ke::FixedArray<uint32_t> upvar_offsets_;
     ke::FixedArray<int32_t> local_offsets_;
     BitSet mutated_args_;
     const TypeDesc* signature_;
+    uint32_t upvar_table_size_ = 0;
+    std::optional<bool> parsed_metadata_;
 };
 
 } // namespace sp

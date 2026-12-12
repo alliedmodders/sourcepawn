@@ -616,7 +616,11 @@ SmxImage::validateRttiMethods() {
                     return error("invalid native method flags");
                 if (method->pcode_start != 0 || method->pcode_end != 0 || method->locals != 0)
                     return error("invalid native method attributes");
+                if (method->flags & ~kRttiMethod_Native)
+                    return error("invalid native method flags");
             }
+            if ((method->flags & kRttiMethod_HasUpvars) && !(method->flags & kRttiMethod_Closure))
+                return error("inconsistent closure flags");
         }
     }
     return true;

@@ -75,7 +75,7 @@ MethodVerifier::verify() {
     code_ = code.bytes + method_->pcode_start;
     stop_at_ = code.bytes + method_->pcode_end;
 
-    if (!verifyLocalSlots())
+    if (!verifySignature())
         return nullptr;
 
     GraphBuilder gb(rt_, method_);
@@ -146,12 +146,6 @@ static bool AreCompatiblePodArrayElts(const TypeDesc* a, const TypeDesc* b) {
     if (IsByteSized(a) && IsByteSized(b))
         return true;
     return false;
-}
-
-static constexpr uint32_t kMethodClosureFlags = kRttiMethod_Closure | kRttiMethod_HasUpvars;
-
-static inline bool IsClosure(const smx_rtti_method* method) {
-    return !!(method->flags & kMethodClosureFlags);
 }
 
 bool
@@ -1001,12 +995,11 @@ MethodVerifier::verifyOp(OPCODE op) {
         case OP_CALLI: {
             // Indirect call: pops a typed function object (from OP_GETFNOBJ),
             // verifies arguments against its signature, and pushes the return value.
-            const TypeDesc* fn;
-            if (!popStack(&fn))
+            const TypeDesc* sig;
+            if (!popStack(&sig))
                 return false;
-            if (fn->kind() != TypeKind::Function && fn->kind() != TypeKind::Closure)
+            if (sig->kind() != TypeKind::Function)
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
-            const TypeDesc* sig = fn->fn_signature();
 
             // CALLI does not support legacy varargs or natives.
             if (sig->is_variadic() || sig->is_native())
@@ -1174,17 +1167,17 @@ MethodVerifier::verifyOp(OPCODE op) {
             if (!target)
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
 
-            if ((target->flags & kMethodClosureFlags) != kMethodClosureFlags ||
-                (target->flags & (kRttiMethod_Native | kRttiMethod_Ctor)))
-            {
+            if (target->flags & (kRttiMethod_Native | kRttiMethod_Ctor))
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
-            }
 
-            const TypeDesc* closure_td = rt_->LoadClosureType(method_index);
-            if (!closure_td)
+            auto method = rt_->AcquireMethod(method_index);
+            if (!method)
                 return false;
 
-            auto upvar_types = closure_td->upvar_types();
+            if (!method->IsClosure())
+                return reportError(SP_ERROR_INSTRUCTION_PARAM);
+
+            const auto& upvar_types = method->upvar_types();
             for (uint32_t i = upvar_types.size() - 1; i < upvar_types.size(); i--) {
                 const TypeDesc* val;
                 if (!popStack(&val))
@@ -1193,14 +1186,15 @@ MethodVerifier::verifyOp(OPCODE op) {
                     return false;
             }
 
-            return pushStack(closure_td);
+            return pushStack(method->signature());
         }
 
         case OP_LOAD_UPVAR: {
             uint16_t index = read<uint16_t>();
-            if (index >= upvar_types_.size())
+            const auto& upvars = self_->upvar_types();
+            if (index >= upvars.size())
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
-            const TypeDesc* td = upvar_types_[index];
+            const TypeDesc* td = upvars[index];
             if (td->IsCompositeValue())
                 return reportError(SP_ERROR_PARAM);
             return pushStack(td);
@@ -1208,19 +1202,21 @@ MethodVerifier::verifyOp(OPCODE op) {
 
         case OP_STOR_UPVAR: {
             uint16_t index = read<uint16_t>();
-            if (index >= upvar_types_.size())
+            const auto& upvars = self_->upvar_types();
+            if (index >= upvars.size())
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
             const TypeDesc* val;
             if (!popStack(&val))
                 return false;
-            return ValidateStore(upvar_types_[index], val);
+            return ValidateStore(upvars[index], val);
         }
 
         case OP_ADDR_UPVAR: {
             uint16_t index = read<uint16_t>();
-            if (index >= upvar_types_.size())
+            const auto& upvars = self_->upvar_types();
+            if (index >= upvars.size())
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
-            const TypeDesc* upvar_td = upvar_types_[index];
+            const TypeDesc* upvar_td = upvars[index];
             const TypeDesc* ptr_type = upvar_td->IsCompositeValue() ? upvar_td : rt_->GetReferenceType(upvar_td);
             return pushStack(ptr_type);
         }
@@ -1526,11 +1522,12 @@ const TypeDesc* MethodVerifier::verifyStackOffset(cell_t offset) {
         }
         return arg_types_[arg_slot];
     } else {
-        if (offset >= (cell_t)local_types_.size()) {
+        const auto& local_types = self_->local_types();
+        if (offset >= (cell_t)local_types.size()) {
             reportError(SP_ERROR_INSTRUCTION_PARAM);
             return nullptr;
         }
-        return local_types_[offset];
+        return local_types[offset];
     }
 }
 
@@ -1690,7 +1687,7 @@ MethodVerifier::reportError(int err) {
     return false;
 }
 
-bool MethodVerifier::verifyLocalSlots() {
+bool MethodVerifier::verifySignature() {
     if (!method_)
         return reportError(SP_ERROR_FILE_FORMAT);
 
@@ -1708,57 +1705,9 @@ bool MethodVerifier::verifyLocalSlots() {
     for (uint32_t i = 0; i < arg_count_; i++)
         arg_types_[i] = sig->args()[i];
 
-    if (IsClosure(method_) && (method_->flags & kMethodClosureFlags) != kMethodClosureFlags)
-        return reportError(SP_ERROR_FILE_FORMAT);
-
-    if (!method_->locals) {
-        if (IsClosure(method_))
-            return reportError(SP_ERROR_FILE_FORMAT);
-        return true;
-    }
-
-    auto parser = rt_->image()->GetTypeParser(method_->locals);
-
-    // Check for closure upvar slots before local slots.
-    {
-        uint8_t b;
-        if (parser.GetByte(&b)) {
-            bool has_closure_slots = (b == cb::kClosureSlots);
-            if (has_closure_slots != IsClosure(method_))
-                return reportError(SP_ERROR_FILE_FORMAT);
-            if (has_closure_slots) {
-                parser.NextByte();
-                uint16_t upvar_count;
-                if (!parser.ReadUint16(&upvar_count))
-                    return reportError(SP_ERROR_FILE_FORMAT);
-
-                upvar_types_ = ke::FixedArray<const TypeDesc*>(upvar_count);
-                for (uint16_t i = 0; i < upvar_count; i++) {
-                    auto td = rt_->LoadType(parser);
-                    if (!td)
-                        return false;
-                    upvar_types_[i] = td;
-                }
-            }
-        }
-    }
-
-    uint16_t count;
-    if (!parser.ReadLocalSlotCount(&count))
-        return reportError(SP_ERROR_FILE_FORMAT);
-
-    local_types_ = ke::FixedArray<const TypeDesc*>(count);
-    for (uint16_t i = 0; i < count; i++) {
-        auto td = rt_->LoadType(parser);
-        if (!td)
-            return false;
-        if (td->slot_size() / sizeof(cell_t) > UINT16_MAX)
-            return reportError(SP_ERROR_ARRAY_TOO_BIG);
-        if (td->IsReference())
-            return reportError(SP_ERROR_FILE_FORMAT);
-        local_types_[i] = td;
-   }
-   return true;
+    // This populates the local and upvar type tables.
+    self_ = rt_->AcquireMethod(method_index_);
+    return !!self_;
 }
 
 static bool ArrayStoreShapesMatch(const TypeDesc* dest, const TypeDesc* src) {
@@ -1829,17 +1778,6 @@ bool MethodVerifier::ValidateStore(const TypeDesc* dest, const TypeDesc* src, St
                 return reportError(SP_ERROR_INVALID_INSTRUCTION);
             return true;
         case TypeKind::Function:
-            if (src->kind() != TypeKind::Function) {
-                if (src->kind() == TypeKind::Closure && src->closure_signature() == dest)
-                    return true;
-                return reportError(SP_ERROR_INVALID_INSTRUCTION);
-            }
-            if (dest != src)
-                return reportError(SP_ERROR_INVALID_INSTRUCTION);
-            return true;
-        case TypeKind::Closure:
-            if (src->kind() != TypeKind::Closure)
-                return reportError(SP_ERROR_INVALID_INSTRUCTION);
             if (dest != src)
                 return reportError(SP_ERROR_INVALID_INSTRUCTION);
             return true;

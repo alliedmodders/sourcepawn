@@ -1160,8 +1160,7 @@ void MethodLowerer::LowerInstruction(OPCODE op) {
             FlushEmitStack();
 
             VReg fn_reg = EmitNode(fn_node);
-            const TypeDesc* fn_td = fn_node->type;
-            const TypeDesc* sig = fn_td->fn_signature();
+            const TypeDesc* sig = fn_node->type;
             uint32_t arg_count = sig->expected_argc();
             LowerCall(0, {(uint8_t)arg_count}, sig, fn_reg);
             break;
@@ -1370,8 +1369,8 @@ void MethodLowerer::LowerInstruction(OPCODE op) {
             assert(GetTableIdSelector(table_id) == kTableId_RttiMethod);
 
             uint32_t method_id = GetTableIdIndex(table_id);
-            const TypeDesc* closure_td = rt_->LoadClosureType(method_id);
-            uint8_t num_upvars = (uint8_t)closure_td->upvar_types().size();
+            auto method = rt_->AcquireMethod(method_id);
+            uint8_t num_upvars = (uint8_t)method->upvar_types().size();
 
             // Flush everything on the stack below the upvar values.
             FlushEmitStack();
@@ -1384,15 +1383,16 @@ void MethodLowerer::LowerInstruction(OPCODE op) {
             }
 
             // Allocate the SpClosure.
+            auto closure_td = method->signature();
             VReg closure_reg = AllocateTemp(closure_td);
             emit(LL_NEWCLOSURE, closure_td, method_id, closure_reg);
 
             // Store each upvar into its slot. For flat arrays and enum structs,
             // we have to perform a deep copy.
             for (uint8_t i = 0; i < num_upvars; i++) {
-                const TypeDesc* upvar_td = closure_td->upvar_type(i);
+                const TypeDesc* upvar_td = method->upvar_type(i);
                 VReg val_reg = upvar_regs[i];
-                uint32_t offset = closure_td->upvar_slot_offset(i);
+                uint32_t offset = method->upvar_slot_offset(i);
 
                 LowerUpvarCopy(closure_td, upvar_td, closure_reg, val_reg, offset);
 
@@ -1405,9 +1405,8 @@ void MethodLowerer::LowerInstruction(OPCODE op) {
 
         case OP_LOAD_UPVAR: {
             uint16_t index = reader_.read<uint16_t>();
-            const TypeDesc* closure_td = rt_->LoadClosureType(method_->method_index());
-            uint32_t offset = closure_td->upvar_slot_offset(index);
-            const TypeDesc* upvar_td = closure_td->upvar_type(index);
+            uint32_t offset = method_->upvar_slot_offset(index);
+            const TypeDesc* upvar_td = method_->upvar_type(index);
 
             pushStack(CreateLoadUpvarNode(upvar_td, offset));
             break;
@@ -1415,9 +1414,8 @@ void MethodLowerer::LowerInstruction(OPCODE op) {
 
         case OP_STOR_UPVAR: {
             uint16_t index = reader_.read<uint16_t>();
-            const TypeDesc* closure_td = rt_->LoadClosureType(method_->method_index());
-            uint32_t offset = closure_td->upvar_slot_offset(index);
-            const TypeDesc* upvar_td = closure_td->upvar_type(index);
+            uint32_t offset = method_->upvar_slot_offset(index);
+            const TypeDesc* upvar_td = method_->upvar_type(index);
             ExprNode* val = popStack();
 
             FlushEmitStack();
@@ -1442,9 +1440,8 @@ void MethodLowerer::LowerInstruction(OPCODE op) {
 
         case OP_ADDR_UPVAR: {
             uint16_t index = reader_.read<uint16_t>();
-            const TypeDesc* closure_td = rt_->LoadClosureType(method_->method_index());
-            uint32_t offset = closure_td->upvar_slot_offset(index);
-            const TypeDesc* upvar_td = closure_td->upvar_type(index);
+            uint32_t offset = method_->upvar_slot_offset(index);
+            const TypeDesc* upvar_td = method_->upvar_type(index);
             const TypeDesc* ptr_type = upvar_td->IsCompositeValue() ? upvar_td : rt_->GetReferenceType(upvar_td);
 
             VReg callee_reg = AllocateTempCells(1, false);

@@ -6,11 +6,17 @@
 //
 #include "v2/method-info.h"
 
+#include <limits.h>
+#include <string.h>
+
+#include <vector>
+
 #include "compiled-function.h"
 #include "environment.h"
 #include "graph-builder.h"
 #include "v2/lowering/llcode.h"
 #include "v2/method-verifier.h"
+#include "v2/runtime.h"
 
 
 namespace sp::v2 {
@@ -29,8 +35,13 @@ uint32_t MethodInfo::pcode_offset() const {
 }
 
 MethodInfo::~MethodInfo() {
-    if (fn_obj_)
+    if (fn_obj_) {
+        // Since fn_obj_ might be holding HeapItems in its upvars, we have to
+        // release those before the SpFunction loses its reference back here
+        // (which is the only thing that knows the type of each upvar slot).
+        FinalizeClosure(fn_obj_.get());
         fn_obj_->method = nullptr;
+    }
     if (jit_)
         delete jit_;
 }
@@ -49,9 +60,11 @@ void MethodInfo::set_llcode(std::unique_ptr<LLCode> code) {
 
 const Handle<SpFunction>& MethodInfo::GetFunction() {
     if (!fn_obj_) {
-        fn_obj_ = rt_->heap().New<SpFunction>(signature());
-        if (fn_obj_)
+        fn_obj_ = rt_->heap().New<SpFunction>(signature(), upvar_table_size());
+        if (fn_obj_) {
             fn_obj_->method = this;
+            memset(fn_obj_->upvars(), 0, upvar_table_size());
+        }
     }
     return fn_obj_;
 }
@@ -72,10 +85,121 @@ MethodInfo::InternalValidate() {
     max_stack_ = verifier.max_stack();
     max_eval_stack_depth_ = verifier.max_eval_stack_depth();
     max_eval_stack_bytes_ = verifier.max_eval_stack_bytes();
-    local_types_ = std::move(verifier.local_types());
     arg_types_ = std::move(verifier.arg_types());
-    upvar_types_ = std::move(verifier.upvar_types());
     mutated_args_ = std::move(verifier.mutated_args());
+}
+
+bool MethodInfo::ParseMetadata() {
+    if (parsed_metadata_)
+        return *parsed_metadata_;
+
+    parsed_metadata_ = {false};
+
+    const smx_rtti_method* method = rt_->image()->GetMethod(method_index_);
+    if (!method)
+        return false;
+
+    if (!method->locals) {
+        if (method->flags & kRttiMethod_HasUpvars) {
+            rt_->ReportError("closure has no locals");
+            return false;
+        }
+        parsed_metadata_ = {true};
+        return true;
+    }
+
+    auto parser = rt_->image()->GetTypeParser(method->locals);
+
+    uint8_t b;
+    if (!parser.GetByte(&b))
+        return false;
+
+    if (b == cb::kClosureSlots) {
+        parser.NextByte();
+
+        if (!(method->flags & kRttiMethod_HasUpvars)) {
+            rt_->ReportErrorNumber(SP_ERROR_RTTI);
+            return false;
+        }
+
+        uint16_t count;
+        if (!parser.ReadUint16(&count)) {
+            rt_->ReportError("invalid upvar count in closure method");
+            return false;
+        }
+
+        upvar_types_ = ke::FixedArray<const TypeDesc*>(count);
+        upvar_offsets_ = ke::FixedArray<uint32_t>(count);
+
+        for (uint16_t i = 0; i < count; i++) {
+            const TypeDesc* td = rt_->LoadType(parser);
+            if (!td)
+                return false;
+            if (!td->slot_size()) {
+                rt_->ReportErrorNumber(SP_ERROR_RTTI);
+                return false;
+            }
+
+            upvar_types_[i] = td;
+            upvar_offsets_[i] = upvar_table_size_;
+
+            if (!ke::IsUintAddSafe(upvar_table_size_, td->slot_size())) {
+                rt_->ReportError("overflow in captured variables");
+                return false;
+            }
+            upvar_table_size_ += td->slot_size();
+        }
+        if (upvar_table_size_ > INT_MAX / 2) {
+            rt_->ReportError("overflow in captured variables");
+            return false;
+        }
+    }
+
+    uint16_t num_locals;
+    if (!parser.ReadLocalSlotCount(&num_locals)) {
+        rt_->ReportErrorNumber(SP_ERROR_FILE_FORMAT);
+        return false;
+    }
+
+    local_types_ = ke::FixedArray<const TypeDesc*>(num_locals);
+    for (uint16_t i = 0; i < num_locals; i++) {
+        const TypeDesc* td = rt_->LoadType(parser);
+        if (!td)
+            return false;
+        if (td->slot_size() / sizeof(cell_t) > UINT16_MAX) {
+            rt_->ReportErrorNumber(SP_ERROR_ARRAY_TOO_BIG);
+            return false;
+        }
+        if (td->IsReference()) {
+            rt_->ReportErrorNumber(SP_ERROR_FILE_FORMAT);
+            return false;
+        }
+        local_types_[i] = td;
+    }
+
+    parsed_metadata_ = {true};
+    return true;
+}
+
+void MethodInfo::FinalizeClosure(SpFunction* fn) const {
+    assert(parsed_metadata_.value_or(false));
+
+    if (!upvar_table_size_)
+        return;
+
+    auto& heap = rt_->heap();
+    uint8_t* upvars = fn->upvars();
+    for (size_t i = 0; i < upvar_types_.size(); i++) {
+        if (!upvar_types_[i]->IsHeapItem())
+            continue;
+
+        cell_t* slot = reinterpret_cast<cell_t*>(upvars + upvar_offsets_[i]);
+        auto child = heap.ToPhysAddr<HeapItem*>(*slot);
+        if (!child)
+            continue;
+
+        child->Release();
+    }
 }
 
 const TypeDesc* MethodInfo::GetTypeOfLocal(cell_t offset) const {

@@ -277,8 +277,6 @@ std::string DumpTool::DumpType(const TypeDesc* td) {
             sig += ")";
             return sig;
         }
-        case TypeKind::Closure:
-            return "closure";
         case TypeKind::Array:
             return DumpType(td->array_elt()) + "[]";
         case TypeKind::FixedArray:
