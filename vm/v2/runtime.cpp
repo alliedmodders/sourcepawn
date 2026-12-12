@@ -1395,29 +1395,6 @@ Handle<SpSlice> Runtime::NewFlatSlice(cell_t local_addr, const TypeDesc* td, uin
     return slice;
 }
 
-bool Runtime::CopyArrayFlatA(cell_t src_addr, cell_t dest_addr, uint32_t count) {
-    Heap& heap = heap_;
-    cell_t* src = heap.ToPhysAddr<cell_t*>(src_addr);
-    cell_t* dest = heap.ToPhysAddr<cell_t*>(dest_addr);
-
-    for (uint32_t i = 0; i < count; i++) {
-        auto new_item = heap.ToPhysAddr<HeapItem*>(src[i]);
-        if (new_item && new_item->td->kind() == TypeKind::ArraySlice) {
-            ReportErrorNumber(SP_ERROR_SLICE_ESCAPE);
-            return false;
-        }
-
-        if (new_item)
-            new_item->AddRef();
-
-        if (auto old_item = heap.ToPhysAddr<HeapItem*>(dest[i]))
-            old_item->Release();
-
-        dest[i] = src[i];
-    }
-    return true;
-}
-
 bool Runtime::CopyArrayOfObjects(cell_t src_addr, cell_t dest_addr) {
     Heap& heap = heap_;
     SpArray* src = heap.ToPhysAddr<SpArray*>(src_addr);

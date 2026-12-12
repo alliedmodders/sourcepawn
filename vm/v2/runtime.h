@@ -137,7 +137,6 @@ class Runtime final : public BaseRuntime,
     Handle<SpObject> NewObject(const TypeDesc* td);
     Handle<SpArray> NewBulkArray(const TypeDesc* td, uint8_t dims, cell_t* sizes);
     void FillArray(SpArray* array, uint32_t data_offset, uint32_t pad_bytes);
-    bool CopyArrayFlatA(cell_t src_addr, cell_t dest_addr, uint32_t count);
     bool CopyArrayOfObjects(cell_t src_addr, cell_t dest_addr);
     bool CheckArrayElemStore(const TypeDesc* expected_elt, const HeapItem* new_item);
     bool StoreArrayElem(cell_t base_addr, cell_t index, cell_t val_addr);

@@ -256,7 +256,6 @@ enum LLArgFmt : uint8_t {
     FOR_EACH(CALLI, "calli", {LL_FMT_REG, LL_FMT_U8, LL_FMT_REG, LL_FMT_CALL}) \
     FOR_EACH(NEWOBJ, "newobj", {LL_FMT_TYPEDESC, LL_FMT_REG}) \
     FOR_EACH(COPYARRAY, "copyarray", {LL_FMT_U32, LL_FMT_REG, LL_FMT_REG}) \
-    FOR_EACH(COPYARRAY_FLAT_A, "copyarray.flat.a", {LL_FMT_U32, LL_FMT_REG, LL_FMT_REG}) \
     FOR_EACH(COPYARRAY_A, "copyarray.a", {LL_FMT_REG, LL_FMT_REG}) \
     FOR_EACH(SWITCH, "switch", {LL_FMT_REG, LL_FMT_SWITCH}) \
     FOR_EACH(ADDR_S, "addr.s", {LL_FMT_REG, LL_FMT_REG}) \

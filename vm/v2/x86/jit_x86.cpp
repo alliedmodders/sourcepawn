@@ -1902,15 +1902,6 @@ void Compiler::EmitCopyArray(LLOp op, uint16_t src_reg, uint16_t dest_reg, uint3
     __ movl(edi, Operand(esp, 0));
 }
 
-void Compiler::EmitCopyArrayFlatA(uint16_t src_reg, uint16_t dest_reg, uint32_t count) {
-    __ movl(eax, RegAddr(src_reg));
-    __ movl(Operand(esp, RtArgSlot(0)), eax);
-    __ movl(eax, RegAddr(dest_reg));
-    __ movl(Operand(esp, RtArgSlot(1)), eax);
-    __ movl(Operand(esp, RtArgSlot(2)), count);
-    CallRtForBool(PmfCast<void*>(&Runtime::CopyArrayFlatA), 3);
-}
-
 void Compiler::EmitCopyArrayA(uint16_t src_reg, uint16_t dest_reg) {
     __ movl(eax, RegAddr(src_reg));
     __ movl(Operand(esp, RtArgSlot(0)), eax);
