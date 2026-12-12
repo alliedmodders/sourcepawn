@@ -62,7 +62,7 @@ bool CompilerBase::Compile(Runtime* cx, RefPtr<MethodInfo> method) {
         return false;
 
     if (!method->llcode()) {
-        ke::RefPtr<ControlFlowGraph> graph = method->BuildGraph();
+        ke::RefPtr<ControlFlowGraph> graph = method->BuildGraph(cx);
         if (!graph)
             return false;
 
@@ -88,7 +88,7 @@ CompiledFunction* CompilerBase::Emit() {
         return nullptr;
     }
 
-    pcode_start_ = method_info_->pcode_offset();
+    pcode_start_ = method_info_->pcode_offset(rt_);
     code_start_ = ll_->bytes();
 
     std::string function_name;
@@ -523,7 +523,7 @@ bool CompilerBase::CompileBlock(const LLBlock& block) {
                 uint32_t method_index = reader.read<uint32_t>();
                 uint16_t dest = reader.read<uint16_t>();
                 auto method = rt_->AcquireMethod(method_index);
-                Handle<SpFunction> fn = method->GetFunction();
+                Handle<SpFunction> fn = method->GetFunction(rt_);
                 if (!fn)
                     return false;
 

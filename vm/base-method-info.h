@@ -13,6 +13,7 @@
 namespace sp {
 
 class CompiledFunction;
+class BaseRuntime;
 
 class BaseMethodInfo : public ke::Refcounted<BaseMethodInfo>
 {
@@ -24,8 +25,8 @@ class BaseMethodInfo : public ke::Refcounted<BaseMethodInfo>
     virtual uint32_t TranslateInterpCip(const uint8_t* cip) const = 0;
     virtual uint32_t TranslateJitCip(uint32_t cip) const = 0;
 
-    virtual const char* GetName() const = 0;
-    virtual const char* GetFilePath() const = 0;
+    virtual const char* GetName(BaseRuntime* rt) const = 0;
+    virtual const char* GetFilePath(BaseRuntime* rt) const = 0;
 };
 
 } // namespace sp

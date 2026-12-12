@@ -48,8 +48,8 @@ class MethodInfo final : public BaseMethodInfo
     uint32_t TranslateJitCip(uint32_t cip) const override { return pcode_offset() + cip; }
     int32_t max_stack() const { return max_stack_; }
 
-    const char* GetName() const override;
-    const char* GetFilePath() const override;
+    const char* GetName(BaseRuntime* rt) const override;
+    const char* GetFilePath(BaseRuntime* rt) const override;
 
     void setCompiledFunction(CompiledFunction* fun);
     CompiledFunction* jit() const override {

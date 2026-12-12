@@ -21,17 +21,16 @@
 
 namespace sp::v2 {
 
-MethodInfo::MethodInfo(Runtime* rt, uint32_t method_index, const TypeDesc* signature)
- : rt_(rt),
-   method_index_(method_index),
+MethodInfo::MethodInfo(uint32_t method_index, const TypeDesc* signature)
+ : method_index_(method_index),
    max_stack_(0),
    max_eval_stack_depth_(0),
    max_eval_stack_bytes_(0),
    signature_(signature)
  {}
 
-uint32_t MethodInfo::pcode_offset() const {
-    return rt_->image()->GetMethod(method_index_)->pcode_start;
+uint32_t MethodInfo::pcode_offset(Runtime* rt) const {
+    return rt->image()->GetMethod(method_index_)->pcode_start;
 }
 
 MethodInfo::~MethodInfo() {
@@ -58,9 +57,9 @@ void MethodInfo::set_llcode(std::unique_ptr<LLCode> code) {
     llcode_ = std::move(code);
 }
 
-const Handle<SpFunction>& MethodInfo::GetFunction() {
+const Handle<SpFunction>& MethodInfo::GetFunction(Runtime* rt) {
     if (!fn_obj_) {
-        fn_obj_ = rt_->heap().New<SpFunction>(signature(), upvar_table_size());
+        fn_obj_ = rt->heap().New<SpFunction>(signature(), upvar_table_size());
         if (fn_obj_) {
             fn_obj_->method = this;
             memset(fn_obj_->upvars(), 0, upvar_table_size());
@@ -70,11 +69,11 @@ const Handle<SpFunction>& MethodInfo::GetFunction() {
 }
 
 void
-MethodInfo::InternalValidate() {
+MethodInfo::InternalValidate(Runtime* rt) {
     if (checked_.has_value())
         return;
 
-    MethodVerifier verifier(rt_, method_index_);
+    MethodVerifier verifier(rt, method_index_);
     graph_ = verifier.verify();
     if (!graph_) {
         checked_ = {false};
@@ -89,26 +88,26 @@ MethodInfo::InternalValidate() {
     mutated_args_ = std::move(verifier.mutated_args());
 }
 
-bool MethodInfo::ParseMetadata() {
+bool MethodInfo::ParseMetadata(Runtime* rt) {
     if (parsed_metadata_)
         return *parsed_metadata_;
 
     parsed_metadata_ = {false};
 
-    const smx_rtti_method* method = rt_->image()->GetMethod(method_index_);
+    const smx_rtti_method* method = rt->image()->GetMethod(method_index_);
     if (!method)
         return false;
 
     if (!method->locals) {
         if (method->flags & kRttiMethod_HasUpvars) {
-            rt_->ReportError("closure has no locals");
+            rt->ReportError("closure has no locals");
             return false;
         }
         parsed_metadata_ = {true};
         return true;
     }
 
-    auto parser = rt_->image()->GetTypeParser(method->locals);
+    auto parser = rt->image()->GetTypeParser(method->locals);
 
     uint8_t b;
     if (!parser.GetByte(&b))
@@ -118,13 +117,13 @@ bool MethodInfo::ParseMetadata() {
         parser.NextByte();
 
         if (!(method->flags & kRttiMethod_HasUpvars)) {
-            rt_->ReportErrorNumber(SP_ERROR_RTTI);
+            rt->ReportErrorNumber(SP_ERROR_RTTI);
             return false;
         }
 
         uint16_t count;
         if (!parser.ReadUint16(&count)) {
-            rt_->ReportError("invalid upvar count in closure method");
+            rt->ReportError("invalid upvar count in closure method");
             return false;
         }
 
@@ -132,11 +131,11 @@ bool MethodInfo::ParseMetadata() {
         upvar_offsets_ = ke::FixedArray<uint32_t>(count);
 
         for (uint16_t i = 0; i < count; i++) {
-            const TypeDesc* td = rt_->LoadType(parser);
+            const TypeDesc* td = rt->LoadType(parser);
             if (!td)
                 return false;
             if (!td->slot_size()) {
-                rt_->ReportErrorNumber(SP_ERROR_RTTI);
+                rt->ReportErrorNumber(SP_ERROR_RTTI);
                 return false;
             }
 
@@ -144,34 +143,34 @@ bool MethodInfo::ParseMetadata() {
             upvar_offsets_[i] = upvar_table_size_;
 
             if (!ke::IsUintAddSafe(upvar_table_size_, td->slot_size())) {
-                rt_->ReportError("overflow in captured variables");
+                rt->ReportError("overflow in captured variables");
                 return false;
             }
             upvar_table_size_ += td->slot_size();
         }
         if (upvar_table_size_ > INT_MAX / 2) {
-            rt_->ReportError("overflow in captured variables");
+            rt->ReportError("overflow in captured variables");
             return false;
         }
     }
 
     uint16_t num_locals;
     if (!parser.ReadLocalSlotCount(&num_locals)) {
-        rt_->ReportErrorNumber(SP_ERROR_FILE_FORMAT);
+        rt->ReportErrorNumber(SP_ERROR_FILE_FORMAT);
         return false;
     }
 
     local_types_ = ke::FixedArray<const TypeDesc*>(num_locals);
     for (uint16_t i = 0; i < num_locals; i++) {
-        const TypeDesc* td = rt_->LoadType(parser);
+        const TypeDesc* td = rt->LoadType(parser);
         if (!td)
             return false;
         if (td->slot_size() / sizeof(cell_t) > UINT16_MAX) {
-            rt_->ReportErrorNumber(SP_ERROR_ARRAY_TOO_BIG);
+            rt->ReportErrorNumber(SP_ERROR_ARRAY_TOO_BIG);
             return false;
         }
         if (td->IsReference()) {
-            rt_->ReportErrorNumber(SP_ERROR_FILE_FORMAT);
+            rt->ReportErrorNumber(SP_ERROR_FILE_FORMAT);
             return false;
         }
         local_types_[i] = td;
@@ -187,14 +186,14 @@ void MethodInfo::FinalizeClosure(SpFunction* fn) const {
     if (!upvar_table_size_)
         return;
 
-    auto& heap = rt_->heap();
+    auto& vm = Environment::get()->virt_mem();
     uint8_t* upvars = fn->upvars();
     for (size_t i = 0; i < upvar_types_.size(); i++) {
         if (!upvar_types_[i]->IsHeapItem())
             continue;
 
         cell_t* slot = reinterpret_cast<cell_t*>(upvars + upvar_offsets_[i]);
-        auto child = heap.ToPhysAddr<HeapItem*>(*slot);
+        auto child = vm.ToPhysAddr<HeapItem*>(*slot);
         if (!child)
             continue;
 
@@ -225,15 +224,15 @@ uint32_t MethodInfo::TranslateJitCip(uint32_t cip) const {
     return llcode()->LookupHighOffset(cip);
 }
 
-const char* MethodInfo::GetName() const {
-    auto method = rt_->image()->GetMethod(method_index_);
+const char* MethodInfo::GetName(BaseRuntime* rt) const {
+    auto method = rt->image()->GetMethod(method_index_);
     if (!method)
         return nullptr;
-    return rt_->image()->names() + method->name;
+    return rt->image()->names() + method->name;
 }
 
-const char* MethodInfo::GetFilePath() const {
-    return rt_->image()->LookupFile(pcode_offset());
+const char* MethodInfo::GetFilePath(BaseRuntime* rt) const {
+    return rt->image()->LookupFile(rt->image()->GetMethod(method_index_)->pcode_start);
 }
 
 } // namespace sp::v2

@@ -259,9 +259,9 @@ RefPtr<MethodInfo> Runtime::AcquireMethod(uint32_t method_index) {
     if (!signature)
         return nullptr;
 
-    RefPtr<MethodInfo> method = new MethodInfo(this, method_index, signature);
+    RefPtr<MethodInfo> method = new MethodInfo(method_index, signature);
 
-    if (!method->ParseMetadata())
+    if (!method->ParseMetadata(this))
         return nullptr;
 
     // Grab the lock before linking code in, since the watchdog timer will look
@@ -441,7 +441,6 @@ Runtime::GetPubVarsNum() {
     return (uint32_t)pubvars_.size();
 }
 
-
 IPluginFunction* Runtime::GetFunctionById(funcid_t func_id) {
     return GetScriptedInvoker(func_id);
 }
@@ -489,7 +488,7 @@ Handle<SpFunction> Runtime::CastFunctionId(funcid_t id, const TypeDesc* td) {
         return {};
     }
 
-    return callee->GetFunction();
+    return callee->GetFunction(this);
 }
 
 Handle<SpFunction> Runtime::NewClosure(const TypeDesc* td, MethodInfo* method) {
@@ -505,7 +504,6 @@ bool Runtime::IsDebugging() {
     return true;
 }
 
-
 size_t Runtime::GetMemUsage() {
     return sizeof(*this) + image_->ImageSize();
 }
@@ -515,7 +513,6 @@ bool Runtime::PerformFullValidation() {
         const smx_rtti_method* method = image_->GetMethod(i);
         if (method->flags & kRttiMethod_Native)
             continue;
-
 
         ExceptionHandler eh(env_);
 
@@ -708,7 +705,6 @@ bool Runtime::InvokeMethod(uint32_t method_index, const cell_t* params,
         return false;
     }
 
-
     ke::SaveRestore<uint32_t> save_sp(env_->sp());
 
     uint32_t frame_base = env_->sp();
@@ -720,8 +716,7 @@ bool Runtime::InvokeMethod(uint32_t method_index, const cell_t* params,
         sp[i] = params[i];
 
     // Enter the execution engine.
-    bool ok = env_->Invoke(this, method->GetFunction(), frame_base, result);
-
+    bool ok = env_->Invoke(this, method->GetFunction(this), frame_base, result);
 
     return ok;
 }

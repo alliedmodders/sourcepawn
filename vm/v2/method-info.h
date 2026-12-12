@@ -33,27 +33,27 @@ class Runtime;
 class MethodInfo final : public BaseMethodInfo
 {
   public:
-    MethodInfo(v2::Runtime* rt, uint32_t method_index, const TypeDesc* signature);
+    MethodInfo(uint32_t method_index, const TypeDesc* signature);
     ~MethodInfo() override;
 
     // Decodes the method's local table.
-    bool ParseMetadata();
+    bool ParseMetadata(Runtime* rt);
 
     // Releases HeapItems in a closure's upvar slots.
     void FinalizeClosure(SpFunction* fn) const;
 
-    ke::RefPtr<ControlFlowGraph> BuildGraph() {
-        InternalValidate();
+    ke::RefPtr<ControlFlowGraph> BuildGraph(Runtime* rt) {
+        InternalValidate(rt);
         return graph_.take();
     }
 
-    bool Validate() {
+    bool Validate(Runtime* rt) {
         if (!checked_)
-            InternalValidate();
+            InternalValidate(rt);
         return *checked_;
     }
 
-    uint32_t pcode_offset() const;
+    uint32_t pcode_offset(Runtime* rt) const;
     uint32_t frame_id() const override { return method_index_; }
     uint32_t TranslateInterpCip(const uint8_t* cip) const override;
     uint32_t TranslateJitCip(uint32_t cip) const override;
@@ -108,10 +108,10 @@ class MethodInfo final : public BaseMethodInfo
         return llcode_.get();
     }
 
-    const Handle<SpFunction>& GetFunction();
+    const Handle<SpFunction>& GetFunction(Runtime* rt);
 
-    const char* GetName() const override;
-    const char* GetFilePath() const override;
+    const char* GetName(BaseRuntime* rt) const override;
+    const char* GetFilePath(BaseRuntime* rt) const override;
 
     void ClearCompilerCache() {
         local_types_ = {};
@@ -122,10 +122,9 @@ class MethodInfo final : public BaseMethodInfo
     static size_t offsetOfUpvarTableSize() { return offsetof(MethodInfo, upvar_table_size_); }
 
   private:
-    void InternalValidate();
+    void InternalValidate(Runtime* rt);
 
   private:
-    Runtime* rt_;
     uint32_t method_index_;
     CompiledFunction* jit_ = nullptr;
     std::unique_ptr<LLCode> llcode_;
