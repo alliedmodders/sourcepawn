@@ -6,6 +6,8 @@
 //
 #pragma once
 
+#include <unordered_set>
+
 #include <amtl/am-fixedarray.h>
 #include <amtl/am-hashmap.h>
 #include <amtl/am-inlinelist.h>
@@ -185,6 +187,9 @@ class Runtime final : public BaseRuntime,
     std::vector<sp_public_t> publics_;
     std::vector<std::unique_ptr<ScriptedInvoker>> entrypoints_;
     std::vector<RefPtr<MethodInfo>> methods_;
+
+    // Used when parsing recursive types to break cycles.
+    std::unordered_set<uint32_t> loading_type_offsets_;
 
     struct GlobalDesc {
         const TypeDesc* td = nullptr;

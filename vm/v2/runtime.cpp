@@ -18,6 +18,7 @@
 #include <unordered_set>
 
 #include <amtl/am-bits.h>
+#include <amtl/am-raii.h>
 #include <smx/smx-v2-opcodes.h>
 #include "legacy/builtins.h"
 #include "compiled-function.h"
@@ -961,12 +962,21 @@ const TypeDesc* Runtime::LoadType(FastRtti& parser) {
             return GetArrayType(td);
         }
         case cb::kFunctionPtr: {
-            uint32_t index;
-            if (!parser.ReadUint32_Leb128(&index)) {
+            uint32_t offset;
+            if (!parser.ReadUint32_Leb128(&offset)) {
                 ReportError("Invalid type data");
                 return nullptr;
             }
-            auto sig_parser = image_->GetTypeParser(index);
+
+            // Break cycles.
+            if (!loading_type_offsets_.insert(offset).second) {
+                ReportErrorNumber(SP_ERROR_RTTI);
+                return nullptr;
+            }
+            auto pop_offset = ke::MakeScopeGuard([this, offset]() {
+                loading_type_offsets_.erase(offset);
+            });
+            auto sig_parser = image_->GetTypeParser(offset);
             return LoadFunctionSignature(sig_parser, false);
         }
         case cb::kTypeset: {
