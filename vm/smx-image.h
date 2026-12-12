@@ -236,6 +236,7 @@ class SmxImage final :
     }
     const smx_rtti_table_header* rtti_methods() const { return rtti_methods_; }
     const smx_rtti_table_header* rtti_enums() const { return rtti_enums_; }
+    const smx_rtti_table_header* rtti_typesets() const { return rtti_typesets_; }
     const smx_rtti_table_header* rtti_globals() const { return rtti_globals_; }
     const smx_rtti_table_header* rtti_stringpool() const { return rtti_stringpool_; }
     const smx_rtti_table_header* rtti_classdefs() const { return rtti_classdefs_; }
