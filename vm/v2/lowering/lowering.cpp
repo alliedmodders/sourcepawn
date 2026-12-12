@@ -1370,16 +1370,16 @@ void MethodLowerer::LowerInstruction(OPCODE op) {
 
             uint32_t method_id = GetTableIdIndex(table_id);
             auto method = rt_->AcquireMethod(method_id);
-            uint8_t num_upvars = (uint8_t)method->upvar_types().size();
+            uint32_t num_upvars = (uint32_t)method->upvar_types().size();
 
             // Flush everything on the stack below the upvar values.
             FlushEmitStack();
 
             // Pop upvar values in reverse order.
             std::vector<VReg> upvar_regs(num_upvars);
-            for (int i = num_upvars - 1; i >= 0; i--) {
+            for (uint32_t i = num_upvars; i > 0; i--) {
                 ExprNode* node = popStack();
-                upvar_regs[i] = EmitNode(node);
+                upvar_regs[i - 1] = EmitNode(node);
             }
 
             // Allocate the SpClosure.
@@ -1389,7 +1389,7 @@ void MethodLowerer::LowerInstruction(OPCODE op) {
 
             // Store each upvar into its slot. For flat arrays and enum structs,
             // we have to perform a deep copy.
-            for (uint8_t i = 0; i < num_upvars; i++) {
+            for (uint32_t i = 0; i < num_upvars; i++) {
                 const TypeDesc* upvar_td = method->upvar_type(i);
                 VReg val_reg = upvar_regs[i];
                 uint32_t offset = method->upvar_slot_offset(i);
