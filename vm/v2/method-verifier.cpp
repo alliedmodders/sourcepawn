@@ -161,14 +161,22 @@ MethodVerifier::verifyOp(OPCODE op) {
         case OP_NOP:
             return true;
 
-        case OP_LOAD_I_I32:
+        case OP_LOAD_I_I32: {
+            const TypeDesc* addr;
+            if (!popStack(&addr))
+                return false;
+            if (!addr->IsReference() || !IsCellPod(addr->ref_type()))
+                return reportError(SP_ERROR_INSTRUCTION_PARAM);
+            return pushStack(cell_type());
+        }
+
         case OP_LOAD_I_F32: {
             const TypeDesc* addr;
             if (!popStack(&addr))
                 return false;
-            if (!addr->IsReference())
+            if (!addr->IsReference() || !IsCellPod(addr->ref_type()))
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
-            return pushStack(addr->ref_type());
+            return pushStack(float32_type());
         }
 
         case OP_LOAD_I_I64: {
@@ -215,32 +223,43 @@ MethodVerifier::verifyOp(OPCODE op) {
             if (!verifyArrayType(base))
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
 
-            if ((op == OP_LOAD_ELEM_A) != base->array_elt()->IsHeapItem())
-                return reportError(SP_ERROR_INSTRUCTION_PARAM);
-
             const TypeDesc* elt = base->array_elt();
-            if (op == OP_LOAD_ELEM_I64) {
-                if (!elt->IsInt64())
-                    return reportError(SP_ERROR_INSTRUCTION_PARAM);
-                return pushStack(int64_type());
+            switch (op) {
+                case OP_LOAD_ELEM_I32:
+                    if (!IsCellPod(elt))
+                        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+                    return pushStack(cell_type());
+                case OP_LOAD_ELEM_F32:
+                    if (!IsCellPod(elt))
+                        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+                    return pushStack(float32_type());
+                case OP_LOAD_ELEM_I64:
+                    if (!elt->IsInt64())
+                        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+                    return pushStack(int64_type());
+                case OP_LOAD_ELEM_F64:
+                    if (!elt->IsFloat64())
+                        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+                    return pushStack(double_type());
+                case OP_LOAD_ELEM_INTPTR:
+                    if (!elt->IsIntPtr())
+                        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+                    return pushStack(intptr_type());
+                case OP_LOAD_ELEM_U8:
+                case OP_LOAD_ELEM_I8:
+                    if (!IsByteSized(elt))
+                        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+                    return pushStack(cell_type());
+                case OP_LOAD_ELEM_I16:
+                    if (!elt->IsInt16())
+                        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+                    return pushStack(cell_type());
+                default:
+                    assert(op == OP_LOAD_ELEM_A);
+                    if (!elt->IsHeapItem() || base->IsFlatArray())
+                        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+                    return pushStack(elt);
             }
-            if (op == OP_LOAD_ELEM_F64) {
-                if (!elt->IsFloat64())
-                    return reportError(SP_ERROR_INSTRUCTION_PARAM);
-                return pushStack(double_type());
-            }
-            if (op == OP_LOAD_ELEM_INTPTR) {
-                if (!elt->IsIntPtr())
-                    return reportError(SP_ERROR_INSTRUCTION_PARAM);
-                return pushStack(intptr_type());
-            }
-            if (op == OP_LOAD_ELEM_U8)
-                return pushStack(cell_type());
-            if (op == OP_LOAD_ELEM_I16)
-                return pushStack(cell_type());
-            if (op == OP_LOAD_ELEM_I8)
-                return pushStack(cell_type());
-            return pushStack(elt);
         }
 
         case OP_STOR_ELEM_I32:
@@ -261,9 +280,40 @@ MethodVerifier::verifyOp(OPCODE op) {
                 return false;
             if (!verifyArrayType(base))
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
-            if ((op == OP_STOR_ELEM_A) != base->array_elt()->IsHeapItem())
-                return reportError(SP_ERROR_INSTRUCTION_PARAM);
-            return ValidateStore(base->array_elt(), val);
+            const TypeDesc* elt = base->array_elt();
+            switch (op) {
+                case OP_STOR_ELEM_I32:
+                case OP_STOR_ELEM_F32:
+                    if (!IsCellPod(elt))
+                        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+                    break;
+                case OP_STOR_ELEM_I8:
+                    if (!IsByteSized(elt))
+                        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+                    break;
+                case OP_STOR_ELEM_I16:
+                    if (!elt->IsInt16())
+                        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+                    break;
+                case OP_STOR_ELEM_I64:
+                    if (!elt->IsInt64())
+                        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+                    break;
+                case OP_STOR_ELEM_F64:
+                    if (!elt->IsFloat64())
+                        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+                    break;
+                case OP_STOR_ELEM_INTPTR:
+                    if (!elt->IsIntPtr())
+                        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+                    break;
+                default:
+                    assert(op == OP_STOR_ELEM_A);
+                    if (!elt->IsHeapItem() || base->IsFlatArray())
+                        return reportError(SP_ERROR_INSTRUCTION_PARAM);
+                    break;
+            }
+            return ValidateStore(elt, val);
         }
 
         case OP_STOR_I_I32:
@@ -278,6 +328,8 @@ MethodVerifier::verifyOp(OPCODE op) {
             if (!addr->IsReference())
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
             if ((op == OP_STOR_I_A) != addr->ref_type()->IsHeapItem())
+                return reportError(SP_ERROR_INSTRUCTION_PARAM);
+            if (op != OP_STOR_I_A && !IsCellPod(addr->ref_type()))
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
             return ValidateStore(addr->ref_type(), val);
         }
@@ -641,7 +693,7 @@ MethodVerifier::verifyOp(OPCODE op) {
             const TypeDesc* addr;
             if (!popStack(&addr))
                 return false;
-            if (!addr->IsReference())
+            if (!addr->IsReference() || !IsByteSized(addr->ref_type()))
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
             return pushStack(cell_type());
         }
@@ -659,7 +711,7 @@ MethodVerifier::verifyOp(OPCODE op) {
             const TypeDesc* addr;
             if (!popStack(&addr))
                 return false;
-            if (!addr->IsReference() || !addr->ref_type()->IsInt8())
+            if (!addr->IsReference() || !IsByteSized(addr->ref_type()))
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
             return pushStack(cell_type());
         }
@@ -671,7 +723,7 @@ MethodVerifier::verifyOp(OPCODE op) {
             const TypeDesc* addr;
             if (!popStack(&addr))
                 return false;
-            if (!addr->IsReference())
+            if (!addr->IsReference() || !IsByteSized(addr->ref_type()))
                 return reportError(SP_ERROR_INSTRUCTION_PARAM);
             return ValidateStore(addr->ref_type(), val);
         }
