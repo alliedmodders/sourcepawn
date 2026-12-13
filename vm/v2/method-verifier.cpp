@@ -464,9 +464,9 @@ MethodVerifier::verifyOp(OPCODE op) {
             const TypeDesc* a;
             if (!popStack(&a))
                 return false;
-            if (a->IsInt64() || a->IsIntPtr() || a->IsFloat64())
-                return pushStack(cell_type());
-            if (checkIntOrFloat(a))
+            // The compiler always reduces a float or wide operand with OP_TEST
+            // before emitting OP_NOT.
+            if (checkInt(a))
                 return pushStack(cell_type());
             return reportError(SP_ERROR_INSTRUCTION_PARAM);
         }
@@ -501,13 +501,19 @@ MethodVerifier::verifyOp(OPCODE op) {
                 return false;
             if (a->IsInt64() || a->IsIntPtr())
                 return pushStack(a);
-            if (checkIntOrFloat(a))
+            if (checkInt(a))
                 return pushStack(a);
             return reportError(SP_ERROR_INSTRUCTION_PARAM);
         }
 
-        case OP_CVT_F32:
-            return popIntOrFloat() && pushStack(float32_type());
+        case OP_CVT_F32: {
+            const TypeDesc* a;
+            if (!popStack(&a))
+                return false;
+            if (!checkInt(a))
+                return reportError(SP_ERROR_INSTRUCTION_PARAM);
+            return pushStack(float32_type());
+        }
 
         case OP_CVT_F64: {
             const TypeDesc* a;
@@ -1523,15 +1529,6 @@ bool MethodVerifier::popCell() {
     if (!popStack(&td))
         return false;
     if (!checkCell(td))
-        return reportError(SP_ERROR_INSTRUCTION_PARAM);
-    return true;
-}
-
-bool MethodVerifier::popIntOrFloat() {
-    const TypeDesc* td;
-    if (!popStack(&td))
-        return false;
-    if (!checkIntOrFloat(td))
         return reportError(SP_ERROR_INSTRUCTION_PARAM);
     return true;
 }
