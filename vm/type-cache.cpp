@@ -125,7 +125,9 @@ const TypeDesc* TypeCache::GetFlatArray(const TypeDesc* elt, uint32_t size) {
 }
 
 const TypeDesc* TypeCache::GetReference(const TypeDesc* elt) {
-    assert(!elt->IsReference());
+    // Composite values are always addresses, so we don't build references
+    // to them.
+    assert(!elt->IsReference() && !elt->IsCompositeValue());
     TypeCacheKey key(TypeKind::Reference, elt);
 
     auto p = cache_.findForAdd(key);
