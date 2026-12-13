@@ -239,6 +239,7 @@ bool CompilerBase::CompileBlock(const LLBlock& block) {
             case LL_MOVE:
             case LL_MOVE64:
             case LL_STOR_S_A:
+            case LL_STOR_S_O:
             {
                 uint16_t src = reader.read<uint16_t>();
                 uint16_t dest = reader.read<uint16_t>();

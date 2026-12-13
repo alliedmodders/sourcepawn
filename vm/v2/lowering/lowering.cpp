@@ -1001,7 +1001,10 @@ void MethodLowerer::LowerInstruction(OPCODE op) {
                     // We must evaluate the RHS into a temporary register first to prevent
                     // use-after-free bugs if the RHS expression references the target local itself.
                     VReg src = EmitNode(val);
-                    emit(LL_STOR_S_A, src, OffsetToVReg(offset));
+                    // Only an arrayish slot can dynamically hold a slice, so other heap
+                    // items use a variant without the escape check (see OP_STOR_ELEM_A).
+                    LLOp llop = type->IsArrayish() ? LL_STOR_S_A : LL_STOR_S_O;
+                    emit(llop, src, OffsetToVReg(offset));
                     FreeReg(src);
                 }
             } else {
