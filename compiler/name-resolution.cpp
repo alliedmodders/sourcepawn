@@ -53,7 +53,7 @@ bool SemaContext::BindType(const token_pos_t& pos, TypenameInfo* ti) {
     return true;
 }
 
-bool SemaContext::BindType(const token_pos_t& pos, typeinfo_t* ti) {
+bool SemaContext::BindType(const token_pos_t& pos, typeinfo_t* ti, bool allow_pstruct) {
     if (ti->resolved) {
         assert(ti->type);
         return true;
@@ -63,6 +63,11 @@ bool SemaContext::BindType(const token_pos_t& pos, typeinfo_t* ti) {
     if (!ti->type) {
         if (!BindType(pos, ti->type_atom, ti->is_label, &ti->type))
             return false;
+    }
+
+    if (ti->type->isPstruct() && !allow_pstruct) {
+        report(pos, 495) << ti->type;
+        return false;
     }
 
     if (ti->type->asEnumStruct()) {
@@ -516,7 +521,7 @@ bool VarDeclBase::Bind(SemaContext& sc) {
         init_rhs()->Bind(sc);
 
     if (!type_.is_auto) {
-        if (!sc.BindType(pos(), &type_))
+        if (!sc.BindType(pos(), &type_, CanUsePstruct()))
             return false;
     }
 
@@ -572,7 +577,13 @@ bool VarDeclBase::EnterNames(SemaContext& sc) {
 }
 
 bool VarDeclBase::BindType(SemaContext& sc) {
-    return sc.BindType(pos(), &type_);
+    return sc.BindType(pos(), &type_, CanUsePstruct());
+}
+
+bool VarDeclBase::CanUsePstruct() const {
+    if (vclass_ != sGLOBAL && vclass_ != sSTATIC)
+        return false;
+    return !type_.reference && type_.dim_exprs.empty();
 }
 
 bool

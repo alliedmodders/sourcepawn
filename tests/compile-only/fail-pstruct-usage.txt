@@ -1,0 +1,5 @@
+(12) : error 495: struct type 'Plugin' can only be declared as a global variable with a struct initializer
+(14) : error 495: struct type 'Plugin' can only be declared as a global variable with a struct initializer
+(16) : error 495: struct type 'Plugin' can only be declared as a global variable with a struct initializer
+(18) : error 495: struct type 'Plugin' can only be declared as a global variable with a struct initializer
+(22) : error 495: struct type 'Plugin' can only be declared as a global variable with a struct initializer

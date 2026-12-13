@@ -1,0 +1,2 @@
+(21) : error 496: cannot use struct variable 'myinfo' as a value
+(23) : error 496: cannot use struct variable 'myinfo' as a value

@@ -490,8 +490,10 @@ ir::Value* Semantics::ValidateEnumStructInitializer(EnumStructDecl* es, ArrayExp
 }
 
 bool Semantics::CheckPstructDecl(VarDeclBase* decl) {
-    if (!decl->init())
-        return true;
+    if (!decl->init()) {
+        report(decl->pos(), 433);
+        return false;
+    }
 
     auto init = decl->init()->right()->as<StructExpr>();
     if (!init) {
@@ -1641,8 +1643,9 @@ ir::Value* Semantics::CheckSymbolExpr(SymbolExpr* expr, bool allow_types) {
 
     switch (decl->kind()) {
         case StmtKind::VarDecl:
-        case StmtKind::ArgDecl:
-            if (!decl->as<VarDeclBase>()->type_info().type) {
+        case StmtKind::ArgDecl: {
+            auto var = decl->as<VarDeclBase>();
+            if (!var->type_info().type) {
                 // We can get here if we haven't processed a "let" declaration
                 // yet:
                 //
@@ -1658,7 +1661,12 @@ ir::Value* Semantics::CheckSymbolExpr(SymbolExpr* expr, bool allow_types) {
                 report(expr, 493) << decl->name();
                 return nullptr;
             }
-            return new ir::Variable(expr, decl->as<VarDeclBase>());
+            if (var->type()->isPstruct()) {
+                report(expr, 496) << decl->name();
+                return nullptr;
+            }
+            return new ir::Variable(expr, var);
+        }
         case StmtKind::ConstDecl:
         case StmtKind::EnumFieldDecl: {
             ConstVal const_val = decl->const_value();
