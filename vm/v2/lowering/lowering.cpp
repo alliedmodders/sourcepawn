@@ -1531,16 +1531,17 @@ void MethodLowerer::LowerInstruction(OPCODE op) {
 
             VReg val_reg = EmitNode(val);
 
-            // If the register will need to be freed, we can't easily place an
-            // LL_RELEASE instruction without a lot of gross machinery. If we
-            // place it before the jump, it'll read a null. If we place it
-            // after, the other branch will leak. We don't have an easy way to
-            // wait for the join point block. Instead, the simplest workaround
-            // is to emit a TEST instruction and convert the register to a bool.
+            // If the register will need an LL_RELEASE instruction, we can't
+            // fuse it into the LL_JZER/LL_JNZ. We'd have to propagate the
+            // release into both blocks which is too complicated. Instead,
+            // we force the heap value to a boolean value by an additional
+            // TEST instruction, which allows us to eagerly release the
+            // original value.
             VReg test_reg = val_reg;
             if (val->type->IsHeapItem() && val_reg.owned) {
                 test_reg = AllocateTemp(cell_type_);
                 emit(LL_TEST_I32, val_reg, test_reg);
+                FreeReg(&val_reg);
             }
 
             emit(op == OP_JZER ? LL_JZER : LL_JNZ, test_reg);
