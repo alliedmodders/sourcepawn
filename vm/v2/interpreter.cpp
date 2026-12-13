@@ -1458,11 +1458,17 @@ bool Interpreter::run_internal() {
                     item->AddRef();
                 break;
             }
-            case LL_STOR_S_A: {
+            case LL_STOR_S_A:
+            case LL_STOR_S_O: {
                 uint16_t src_reg = reader_.read<uint16_t>();
                 uint16_t dest_reg = reader_.read<uint16_t>();
-                if (auto new_item = heap_.ToPhysAddr<HeapItem*>(vregs_[src_reg]))
+                if (auto new_item = heap_.ToPhysAddr<HeapItem*>(vregs_[src_reg])) {
+                    if (op == LL_STOR_S_A && new_item->td->kind() == TypeKind::ArraySlice) {
+                        rt_->ReportErrorNumber(SP_ERROR_SLICE_ESCAPE);
+                        return false;
+                    }
                     new_item->AddRef();
+                }
                 if (auto old_item = heap_.ToPhysAddr<HeapItem*>(vregs_[dest_reg]))
                     old_item->Release();
                 vregs_[dest_reg] = vregs_[src_reg];

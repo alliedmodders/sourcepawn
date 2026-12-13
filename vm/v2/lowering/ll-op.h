@@ -236,6 +236,7 @@ enum LLArgFmt : uint8_t {
     FOR_EACH(STOR_GLB_A, "stor.glb.a", {LL_FMT_GLB_ID, LL_FMT_REG}) \
     FOR_EACH(STOR_FLD_A, "stor.fld.a", {LL_FMT_U32, LL_FMT_REG, LL_FMT_REG}) \
     FOR_EACH(STOR_S_A, "stor.s.a", {LL_FMT_REG, LL_FMT_REG}) \
+    FOR_EACH(STOR_S_O, "stor.s.o", {LL_FMT_REG, LL_FMT_REG}) \
     FOR_EACH(RETN_A, "retn.a", {LL_FMT_REG}) \
     FOR_EACH(LOAD_ELEM_FLAT_I32, "load.elem.flat.i32", {LL_FMT_U32, LL_FMT_REG, LL_FMT_REG, LL_FMT_REG}) \
     FOR_EACH(LOAD_ELEM_FLAT_F32, "load.elem.flat.f32", {LL_FMT_U32, LL_FMT_REG, LL_FMT_REG, LL_FMT_REG}) \

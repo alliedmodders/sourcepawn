@@ -723,6 +723,13 @@ void Compiler::EmitMove(LLOp op, uint16_t src_reg, uint16_t dest_reg) {
             EmitDecRef(rdx, rax);
             __ movl(RegAddr(dest_reg), rax);
             break;
+        case LL_STOR_S_O:
+            __ movl(rax, RegAddr(src_reg));
+            EmitIncRef(rax);
+            __ movl(rdx, RegAddr(dest_reg));
+            EmitDecRef(rdx, rax);
+            __ movl(RegAddr(dest_reg), rax);
+            break;
         default:
             assert(false);
     }
