@@ -1908,6 +1908,12 @@ void MethodLowerer::LowerCall(uint32_t method_index, std::optional<uint8_t> argc
     bool is_native = method && (method->flags & kRttiMethod_Native);
     bool package_varargs = !is_native && is_variadic;
 
+    // Constructors encode the implicit |this| as the first formal, but the
+    // operand stack only carries explicit arguments, so formal and explicit
+    // argument indices are off by one.
+    uint32_t formal_offset = ctor_type ? 1 : 0;
+    uint32_t explicit_formal_argc = expected_argc - formal_offset;
+
     for (uint32_t i = 0; i < explicit_args; i++) {
         ExprNode* node = popStack();
         VReg arg_reg = EmitNode(node);
@@ -1915,10 +1921,11 @@ void MethodLowerer::LowerCall(uint32_t method_index, std::optional<uint8_t> argc
         // Packaged varargs are ultimately forwarded to a native, so arrays in
         // the package must be retrofit for natives, even if we're not lowering
         // directly to a native call.
-        bool formal_is_flat = !ctor_type && i < sig->args().size() &&
-                              sig->args()[i]->IsFlatArray();
+        uint32_t formal_idx = i + formal_offset;
+        bool formal_is_flat = formal_idx < sig->args().size() &&
+                              sig->args()[formal_idx]->IsFlatArray();
         if (node->type->IsNonFlatArray() &&
-            (is_native || formal_is_flat || (package_varargs && i >= expected_argc)))
+            (is_native || formal_is_flat || (package_varargs && i >= explicit_formal_argc)))
         {
             VReg dest = AllocateTempCells(1, false);
             emit(LL_ARRAY_TO_FLAT, arg_reg, dest);
@@ -1936,8 +1943,8 @@ void MethodLowerer::LowerCall(uint32_t method_index, std::optional<uint8_t> argc
         emit(LL_LOAD_CONST, (uint32_t)variadic_count, array_reg.index);
         for (uint32_t i = 0; i < variadic_count; i++) {
             VReg array_slot(array_reg.index + 1 + i, 1, false);
-            emit(LL_MOVE, argv[expected_argc + i], array_slot);
-            FreeReg(argv[expected_argc + i]);
+            emit(LL_MOVE, argv[explicit_formal_argc + i], array_slot);
+            FreeReg(argv[explicit_formal_argc + i]);
         }
 
         VReg addr_reg = AllocateTemp(rt_->GetPrimitiveType(TypeKind::Int32));
@@ -1945,8 +1952,8 @@ void MethodLowerer::LowerCall(uint32_t method_index, std::optional<uint8_t> argc
 
         // Drop all of the extra arguments and replace them with the address
         // to our argument array.
-        argv.resize(expected_argc + 1);
-        argv[expected_argc] = addr_reg;
+        argv.resize(explicit_formal_argc + 1);
+        argv[explicit_formal_argc] = addr_reg;
 
         args_to_free.push_back(array_reg);
     }
@@ -1992,9 +1999,10 @@ void MethodLowerer::EmitCall(const smx_rtti_method* method, const TypeDesc* ret_
                              VReg fn_reg, VReg dest_reg, const std::span<VReg>& argv,
                              VReg spread_reg)
 {
-    // Natives have one extra argument, the argument count.
+    // Natives have one extra argument, the argument count. Constructors have
+    // one extra argument too: the implicit |this| we just allocated.
     uint32_t callee_args = (uint32_t)argv.size();
-    if (method && (method->flags & kRttiMethod_Native))
+    if (method && (method->flags & (kRttiMethod_Native | kRttiMethod_Ctor)))
         callee_args += 1;
     max_callee_args_ = std::max(max_callee_args_, callee_args);
 
