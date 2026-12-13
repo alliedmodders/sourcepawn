@@ -1391,7 +1391,10 @@ Handle<SpSlice> Runtime::NewSliceEs(uint32_t data, uint32_t size) {
 
 Handle<SpSlice> Runtime::NewFlatSlice(cell_t local_addr, const TypeDesc* td, uint32_t index) {
     assert(td->IsFlatArray());
-    assert(index <= td->array_size());
+    if (index >= td->array_size()) {
+        ReportOutOfBoundsError(index, td->array_size());
+        return nullptr;
+    }
 
     const TypeDesc* slice_td = GetSliceType(td->array_elt());
     Handle<SpSlice> slice = heap_.New<SpSlice>(slice_td);

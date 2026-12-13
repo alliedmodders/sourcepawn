@@ -1,0 +1,2 @@
+Exception thrown: Array index out-of-bounds (index 20, limit 10)
+  [0] flat-slice-out-of-bounds.sp::main, line 14

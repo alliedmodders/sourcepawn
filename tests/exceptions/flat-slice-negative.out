@@ -1,0 +1,2 @@
+Exception thrown: Array index out-of-bounds (index -1, limit 10)
+  [0] flat-slice-negative.sp::main, line 14
