@@ -161,8 +161,14 @@ bool Interpreter::run_internal() {
         if (env_->IsDebugBreakEnabled()) {
             auto method = ivk_->callee()->method;
             uint32_t ll_offset = (uint32_t)(insn_begin - ll_code);
-            uint32_t high_offset = method->llcode()->LookupHighOffset(ll_offset);
-            if (smx_->IsLineBoundary(high_offset)) {
+            // Stop once per lowered offset, if any pcode instruction beginning
+            // here starts a new line. Offsets that no pcode instruction starts
+            // at, like the argument prologue, do not start a line.
+            auto mappings = method->llcode()->LookupExactHighOffsets(ll_offset);
+            auto iter = mappings.begin();
+            while (iter != mappings.end() && !smx_->IsLineBoundary(iter->high))
+                iter++;
+            if (iter != mappings.end()) {
                 InvokeDebugger(rt_, nullptr);
                 if (env_->hasPendingException())
                     return false;
