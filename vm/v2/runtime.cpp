@@ -48,15 +48,21 @@ Runtime::Runtime(std::shared_ptr<SmxImage> image, bool data_only)
 
 Runtime::~Runtime() {
     for (size_t i = 0; i < global_vars_.size(); i++) {
-        if (!global_vars_[i].td->IsHeapItem())
+        // A failed InitializeGlobals() can leave entries partially initialized,
+        // so we need to check whether the td and address are valid.
+        auto td = global_vars_[i].td;
+        if (!td || !td->IsHeapItem())
             continue;
+
         cell_t* slot = heap_.ToPhysAddr<cell_t*>(global_vars_[i].addr);
+        if (!slot)
+            continue;
+
         if (auto obj = heap_.ToPhysAddr<HeapItem*>(*slot))
             obj->Release();
     }
     for (size_t i = 0; i < string_addrs_.size(); i++) {
-        auto array = heap_.ToPhysAddr<SpArray*>(string_addrs_[i]);
-        if (array)
+        if (auto array = heap_.ToPhysAddr<SpArray*>(string_addrs_[i]))
             array->Release();
     }
 
