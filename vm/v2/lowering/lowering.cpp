@@ -1050,7 +1050,13 @@ void MethodLowerer::LowerInstruction(OPCODE op) {
             VReg index_reg = EmitNode(index);
             VReg base_reg = EmitNode(base_node);
 
-            const TypeDesc* result_type = graph_->rt()->GetReferenceType(base->array_elt());
+            const TypeDesc* elt = base->array_elt();
+            const TypeDesc* result_type;
+            if (elt->IsCompositeValue())
+                result_type = elt;
+            else
+                result_type = graph_->rt()->GetReferenceType(elt);
+
             VReg dest = AllocateTemp(result_type);
 
             if (base->IsFlatArray()) {
