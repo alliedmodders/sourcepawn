@@ -94,7 +94,11 @@ def main():
         failed = runner.run()
 
     if failed:
-        print("{} out of {} failed to compile.".format(failed, len(files)))
+        if runner.fatal_:
+            print("{0} of {1} files were processed before aborting.".format(
+                  runner.progress_, len(files)))
+        else:
+            print("{} out of {} failed to compile.".format(failed, len(files)))
         sys.exit(1)
 
 class Runner(object):
@@ -110,6 +114,7 @@ class Runner(object):
         self.missing_includes_ = {}
         self.log_ = sys.stderr
         self.failed_ = 0
+        self.fatal_ = None
         self.should_quit_ = False
         self.bar_ = None
 
@@ -140,6 +145,9 @@ class Runner(object):
             self.files_ = [file for file in self.files_ if file.lower() not in self.skip_map_]
 
     def run(self):
+        if self.args_.collect_smx:
+            os.makedirs(self.args_.collect_smx, exist_ok = True)
+
         progressbar.streams.wrap_stderr()
         bar = progressbar.ProgressBar(max_value = len(self.files_), redirect_stdout = True)
         bar.update(0)
@@ -151,6 +159,10 @@ class Runner(object):
             self.run_mt(bar)
 
         bar.finish(dirty = True)
+
+        if self.fatal_:
+            print("Aborting: " + self.fatal_)
+            return max(self.failed_, 1)
 
         missing = sorted(self.missing_includes_.items(), key=lambda item: item[1])
         for include, encounters in missing:
@@ -185,7 +197,17 @@ class Runner(object):
             thread.start()
 
         while self.progress_ < len(self.files_):
-            result_tuple = self.completed_.get()
+            try:
+                result_tuple = self.completed_.get(timeout = 0.5)
+            except queue.Empty:
+                if any(thread.is_alive() for thread in self.threads_):
+                    continue
+                self.fatal_ = "workers stopped with {0} of {1} files unprocessed".format(
+                    len(self.files_) - self.progress_, len(self.files_))
+                self.should_quit_ = True
+                break
+            if result_tuple is None:
+                break
             self.handle_result(result_tuple)
             if self.failed_ and self.args_.fail_fast:
                 break
@@ -211,7 +233,14 @@ class Runner(object):
                 if self.work_.empty():
                     break
                 continue
-            result_tuple = self.compile(item)
+            try:
+                result_tuple = self.compile(item)
+            except Exception as e:
+                # The tool failed here, not a plugin.
+                self.fatal_ = "{0}: {1}".format(type(e).__name__, e)
+                self.should_quit_ = True
+                self.completed_.put(None)
+                break
             self.completed_.put(result_tuple)
 
     def compile(self, path):
