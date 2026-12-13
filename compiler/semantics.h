@@ -61,7 +61,7 @@ class SemaContext
     CompileContext& cc() { return cc_; }
 
     bool BindType(const token_pos_t& pos, TypenameInfo* ti);
-    bool BindType(const token_pos_t& pos, typeinfo_t* ti);
+    bool BindType(const token_pos_t& pos, typeinfo_t* ti, bool allow_pstruct = false);
     bool BindType(const token_pos_t& pos, Atom* atom, bool is_label, Type** type);
 
     Stmt* void_return() const { return void_return_; }

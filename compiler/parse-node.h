@@ -334,6 +334,8 @@ class VarDeclBase : public Decl
     // Bind only the typeinfo.
     bool BindType(SemaContext& sc);
 
+    bool CanUsePstruct() const;
+
     void BindAddress(cell addr);
 
     static bool is_a(Stmt* node) {
