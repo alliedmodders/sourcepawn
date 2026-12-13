@@ -57,18 +57,31 @@ class LLCode
     const BitSet& gcobj_regs() const { return gcobj_regs_; }
     const ke::FixedArray<LLBlock>& blocks() const { return blocks_; }
 
+    // Returns the pcode offset of the instruction that emitted the lowered code
+    // at |low_offset|. Several pcode instructions can share a low offset, because
+    // some of them lower to zero bytes, and the last one is the instruction that
+    // actually emitted code here.
     uint32_t LookupHighOffset(uint32_t low_offset) const {
         if (mappings_.empty())
             return 0;
-        auto it = std::lower_bound(mappings_.begin(), mappings_.end(), low_offset,
-            [](const OffsetMapping& m, uint32_t val) {
-                return m.low < val;
-            });
-        if (it != mappings_.end() && it->low == low_offset)
-            return it->high;
+        auto it = std::ranges::upper_bound(mappings_, low_offset, {}, &OffsetMapping::low);
         if (it != mappings_.begin())
             return (it - 1)->high;
+        // |low_offset| is below the first mapped instruction, so it is part of
+        // the shadow-argument prologue, which is emitted before any pcode
+        // instruction is lowered. Report the first instruction's offset.
         return mappings_[0].high;
+    }
+
+    // Returns every mapping whose low offset is exactly |low_offset|. There is
+    // usually just one, but when a pcode instruction lowers to zero bytes it
+    // shares its low offset with the next instruction that emits code, so this
+    // also finds source lines that begin at |low_offset| without emitting code.
+    // The result is empty unless a pcode instruction starts exactly here, so
+    // the argument prologue and the middle of a lowered instruction return
+    // nothing.
+    std::span<const OffsetMapping> LookupExactHighOffsets(uint32_t low_offset) const {
+        return std::ranges::equal_range(mappings_, low_offset, {}, &OffsetMapping::low);
     }
 
   private:

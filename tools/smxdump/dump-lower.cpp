@@ -64,11 +64,19 @@ void DumpTool::DumpLoweredCode(uint32_t method_index) {
 
     while (cip < code_end) {
         uint32_t ll_offset = (uint32_t)(cip - ll_code);
-        uint32_t high_offset = method->llcode()->LookupHighOffset(ll_offset);
 
-        uint32_t line;
-        if (smx()->IsLineBoundary(high_offset) && smx()->LookupLine(high_offset, &line)) {
-            fprintf(stdout, "    ; line %u\n", line);
+        // More than one source line can begin at the same lowered offset,
+        // because a pcode instruction that lowers to zero bytes shares its
+        // offset with the next instruction that emits code.
+        uint32_t last_line = UINT32_MAX;
+        for (const auto& m : method->llcode()->LookupExactHighOffsets(ll_offset)) {
+            uint32_t line;
+            if (!smx()->IsLineBoundary(m.high) || !smx()->LookupLine(m.high, &line))
+                continue;
+            if (line != last_line) {
+                fprintf(stdout, "    ; line %u\n", line);
+                last_line = line;
+            }
         }
 
         LLOp op = (LLOp)*reinterpret_cast<const uint16_t*>(cip);

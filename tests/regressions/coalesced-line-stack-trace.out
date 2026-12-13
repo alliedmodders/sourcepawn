@@ -1,0 +1,2 @@
+Exception thrown: Divide by zero
+  [0] coalesced-line-stack-trace.sp::main, line 7
