@@ -31,6 +31,20 @@ GraphBuilder::build() {
     if (!scan())
         return nullptr;
 
+    // The lowerer emits its argument prologue into the entry block, so the
+    // entry block has to be entered exactly once. If it has backedges, we
+    // we need to prepend a new one.
+    //
+    // This runs before critical edge splitting, since the new block can make
+    // the old entry block have two predecessors, which makes the backedge into
+    // a critical edge, since the edge's source has two successors.
+    if (!graph_->entry()->predecessors().empty()) {
+        ke::RefPtr<Block> old_entry = graph_->entry();
+        ke::RefPtr<Block> entry = graph_->newBlock(nullptr);
+        entry->endWithJump(nullptr, old_entry.get());
+        graph_->setEntry(std::move(entry));
+    }
+
     graph_->splitCriticalEdges();
 
     graph_->computeOrdering();

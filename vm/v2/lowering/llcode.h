@@ -68,7 +68,7 @@ class LLCode
         if (it != mappings_.begin())
             return (it - 1)->high;
         // |low_offset| is below the first mapped instruction, so it is part of
-        // the shadow-argument prologue, which is emitted before any pcode
+        // the argument prologue, which is emitted before any pcode
         // instruction is lowered. Report the first instruction's offset.
         return mappings_[0].high;
     }

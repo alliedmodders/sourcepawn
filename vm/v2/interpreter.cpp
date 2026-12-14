@@ -163,7 +163,10 @@ bool Interpreter::run_internal() {
             uint32_t ll_offset = (uint32_t)(insn_begin - ll_code);
             // Stop once per lowered offset, if any pcode instruction beginning
             // here starts a new line. Offsets that no pcode instruction starts
-            // at, like the argument prologue, do not start a line.
+            // at, like the argument prologue, do not start a line. This also
+            // means we can never break before the prologue has taken ownership
+            // of mutated arguments, since unwinding from such a break would release
+            // references that still belong to the caller.
             auto mappings = method->llcode()->LookupExactHighOffsets(ll_offset);
             auto iter = mappings.begin();
             while (iter != mappings.end() && !smx_->IsLineBoundary(iter->high))
