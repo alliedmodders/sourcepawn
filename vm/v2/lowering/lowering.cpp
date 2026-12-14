@@ -229,6 +229,7 @@ class MethodLowerer
     std::vector<Block*> blocks_by_id_;
     std::vector<size_t> jumps_to_patch_;
     std::vector<LLCode::OffsetMapping> mappings_;
+    std::vector<uint16_t> addref_args_;
     const TypeDesc* cell_type_ = nullptr;
     const TypeDesc* int64_type_ = nullptr;
     const TypeDesc* intptr_type_ = nullptr;
@@ -319,14 +320,15 @@ bool MethodLowerer::InitializeRegisters() {
 
     const auto& arg_types = method_->arg_types();
     const BitSet& mutated_args = method_->mutated_args();
-    std::vector<int32_t> shadow_args;
 
     for (size_t i = 0; i < arg_types.size(); i++) {
         int32_t offset = -(int32_t)(i + 1);
         offset_to_vreg_[offset] = VReg(current_reg, 1, false);
 
-        if (mutated_args.test(i) && arg_types[i]->IsHeapItem())
-            shadow_args.push_back(offset);
+        if (mutated_args.test(i) && arg_types[i]->IsHeapItem()) {
+            gcobj_regs_.set(current_reg);
+            addref_args_.push_back(uint16_t(current_reg));
+        }
 
         // Arguments are always passed in a single cell, for backward
         // compatibility with OP_SYSREQ_N natives.
@@ -345,22 +347,6 @@ bool MethodLowerer::InitializeRegisters() {
         current_reg += cells;
     }
 
-    // If a HeapItem argument is mutated, we cannot reuse its register because the
-    // frame cleanup would Release() the caller's borrowed reference. Instead, we
-    // allocate a shadow register and take ownership of a new reference.
-    for (int32_t offset : shadow_args) {
-        VReg orig_reg = offset_to_vreg_[offset];
-
-        VReg shadow_reg(current_reg, 1, false);
-        gcobj_regs_.set(current_reg);
-        current_reg += 1;
-
-        emit(LL_MOVE, orig_reg, shadow_reg);
-        emit(LL_ADDREF, shadow_reg);
-
-        offset_to_vreg_[offset] = shadow_reg;
-    }
-
     if (current_reg >= UINT16_MAX) {
         rt_->ReportErrorNumber(SP_ERROR_STACKLOW);
         return false;
@@ -373,6 +359,20 @@ bool MethodLowerer::InitializeRegisters() {
 
 void MethodLowerer::LowerBlock() {
     block_->label()->bind(masm_.pc());
+
+    if (block_ == graph_->entry().get()) {
+        // Arguments, from a callee's point of view, have borrowed references
+        // from the caller. This causes a problem when the caller tries to
+        // reassign the argument, since then we have no static way of knowing
+        // who owns the reference during frame unwinding.
+        //
+        // For arguments that might be mutated, we insert an explicit AddRef
+        // in the prologue. A companion Release is guaranteed because earlier
+        // we added these arguments to the gcobjs set.
+        assert(block_->predecessors().empty());
+        for (uint16_t reg : addref_args_)
+            emit(LL_ADDREF, VReg(reg, 1, false));
+    }
 
     const uint8_t* stop_at = block_->end();
     reader_ = BinaryReader(block_->start(), stop_at);
