@@ -95,7 +95,8 @@ class Compiler : public CompilerBase
     void EmitLoadUpvar(LLOp op, const UpvarArgs& args) override;
     void EmitStorUpvar(LLOp op, const UpvarArgs& args) override;
     void EmitSlice(uint16_t base_reg, uint16_t index_reg, uint16_t dest_reg) override;
-    void EmitSliceEs(uint16_t src_reg, uint16_t dest_reg, uint32_t cells) override;
+    void EmitSliceEs(uint16_t src_reg, uint16_t dest_reg, uint32_t cells,
+                     uint16_t holder_reg) override;
     void EmitSliceFlat(const SliceFlatArgs& op) override;
     void EmitIdxAddr(const IdxAddrArgs& op) override;
     void EmitCopyArray(LLOp op, uint16_t src_reg, uint16_t dest_reg, uint32_t bytes) override;

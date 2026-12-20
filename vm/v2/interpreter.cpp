@@ -537,7 +537,8 @@ bool Interpreter::run_internal() {
                 auto args = reader_.read<SliceFlatArgs>();
                 cell_t base = vregs_[args.base_reg];
                 uint32_t index = vregs_[args.index_reg];
-                auto slice = rt_->NewFlatSlice(base, args.td, index);
+                uint32_t owner = (args.holder_reg == LL_INVALID_REG) ? 0 : vregs_[args.holder_reg];
+                auto slice = rt_->NewFlatSlice(base, args.td, index, owner);
                 if (!slice)
                     return false;
                 vregs_[args.dest_reg] = rt_->heap().ToLocalAddr(slice.release());
@@ -1439,8 +1440,10 @@ bool Interpreter::run_internal() {
                 uint32_t cell_count = reader_.read<uint32_t>();
                 uint16_t src = reader_.read<uint16_t>();
                 uint16_t dest = reader_.read<uint16_t>();
+                uint16_t holder = reader_.read<uint16_t>();
 
-                auto slice = rt_->NewSliceEs(vregs_[src], cell_count);
+                uint32_t owner = (holder == LL_INVALID_REG) ? 0 : vregs_[holder];
+                auto slice = rt_->NewSliceEs(vregs_[src], cell_count, owner);
                 if (!slice)
                     return false;
                 vregs_[dest] = rt_->heap().ToLocalAddr(slice.release());

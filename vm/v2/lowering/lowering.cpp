@@ -855,7 +855,8 @@ void MethodLowerer::LowerInstruction(OPCODE op) {
                     .td = base,
                     .base_reg = base_reg.index,
                     .index_reg = index_reg.index,
-                    .dest_reg = dest.index
+                    .dest_reg = dest.index,
+                    .holder_reg = LL_INVALID_REG
                 });
             } else {
                 emit(LL_SLICE, base_reg, index_reg, dest);
@@ -1305,7 +1306,7 @@ void MethodLowerer::LowerInstruction(OPCODE op) {
             VReg base_reg = EmitNode(base_node);
             VReg dest = AllocateTemp(slice_type);
 
-            emit(LL_SLICE_ES, cell_size, base_reg, dest);
+            emit(LL_SLICE_ES, cell_size, base_reg, dest, LL_INVALID_REG);
 
             FreeReg(base_reg);
             pushStack(CreateTempNode(slice_type, dest));

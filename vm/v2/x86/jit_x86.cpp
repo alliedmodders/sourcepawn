@@ -1830,11 +1830,22 @@ void Compiler::EmitSlice(uint16_t base_reg, uint16_t index_reg, uint16_t dest_re
     CallRtForHandle(PmfCast<void*>(&Runtime::NewSlice), dest_reg);
 }
 
-void Compiler::EmitSliceEs(uint16_t src_reg, uint16_t dest_reg, uint32_t cells) {
+void Compiler::EmitSliceEs(uint16_t src_reg, uint16_t dest_reg, uint32_t cells,
+                           uint16_t holder_reg) {
 #if defined(_WIN32)
+    if (holder_reg == LL_INVALID_REG)
+        __ push(0);
+    else
+        __ push(RegAddr(holder_reg));
     __ push(cells);
     __ push(RegAddr(src_reg));
 #else
+    if (holder_reg == LL_INVALID_REG) {
+        __ movl(Operand(esp, 16), 0);
+    } else {
+        __ movl(eax, RegAddr(holder_reg));
+        __ movl(Operand(esp, 16), eax);
+    }
     __ movl(Operand(esp, 12), cells);
     __ movl(ecx, RegAddr(src_reg));
     __ movl(Operand(esp, 8), ecx);
@@ -1844,10 +1855,20 @@ void Compiler::EmitSliceEs(uint16_t src_reg, uint16_t dest_reg, uint32_t cells) 
 
 void Compiler::EmitSliceFlat(const SliceFlatArgs& op) {
 #if defined(_WIN32)
+    if (op.holder_reg == LL_INVALID_REG)
+        __ push(0);
+    else
+        __ push(RegAddr(op.holder_reg));
     __ push(RegAddr(op.index_reg));
     __ push(reinterpret_cast<intptr_t>(op.td));
     __ push(RegAddr(op.base_reg));
 #else
+    if (op.holder_reg == LL_INVALID_REG) {
+        __ movl(Operand(esp, 20), 0);
+    } else {
+        __ movl(eax, RegAddr(op.holder_reg));
+        __ movl(Operand(esp, 20), eax);
+    }
     __ movl(eax, RegAddr(op.index_reg));
     __ movl(Operand(esp, 16), eax);
     __ movl(Operand(esp, 12), reinterpret_cast<intptr_t>(op.td));

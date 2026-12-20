@@ -135,7 +135,8 @@ class CompilerBase
     virtual void EmitLoadUpvar(LLOp op, const UpvarArgs& args) = 0;
     virtual void EmitStorUpvar(LLOp op, const UpvarArgs& args) = 0;
     virtual void EmitSlice(uint16_t base_reg, uint16_t index_reg, uint16_t dest_reg) = 0;
-    virtual void EmitSliceEs(uint16_t src_reg, uint16_t dest_reg, uint32_t cells) = 0;
+    virtual void EmitSliceEs(uint16_t src_reg, uint16_t dest_reg, uint32_t cells,
+                             uint16_t holder_reg) = 0;
     virtual void EmitSliceFlat(const SliceFlatArgs& op) = 0;
     virtual void EmitIdxAddr(const IdxAddrArgs& args) = 0;
     virtual void EmitCopyArray(LLOp op, uint16_t src_reg, uint16_t dest_reg, uint32_t bytes) = 0;

@@ -38,6 +38,8 @@ struct SliceFlatArgs {
     uint16_t base_reg;
     uint16_t index_reg;
     uint16_t dest_reg;
+    // Heap item that owns the slice's backing storage, or LL_INVALID_REG.
+    uint16_t holder_reg;
 };
 
 struct IdxAddrArgs {
@@ -210,7 +212,7 @@ enum LLArgFmt : uint8_t {
     FOR_EACH(NEWFIXEDARRAY, "newfixedarray", {LL_FMT_TYPEDESC, LL_FMT_REG}) \
     FOR_EACH(COPYARRAY_FLAT, "copyarray.flat", {LL_FMT_U32, LL_FMT_REG, LL_FMT_REG}) \
     FOR_EACH(FILLARRAY_FLAT, "fillarray.flat", {LL_FMT_U32, LL_FMT_U32, LL_FMT_REG}) \
-    FOR_EACH(SLICE_FLAT, "slice.flat", {LL_FMT_TYPEDESC, LL_FMT_REG, LL_FMT_REG, LL_FMT_REG}) \
+    FOR_EACH(SLICE_FLAT, "slice.flat", {LL_FMT_TYPEDESC, LL_FMT_REG, LL_FMT_REG, LL_FMT_REG, LL_FMT_REG}) \
     FOR_EACH(STOR_ELEM_FLAT_I32, "stor.elem.flat.i32", {LL_FMT_U32, LL_FMT_REG, LL_FMT_REG, LL_FMT_REG}) \
     FOR_EACH(STOR_ELEM_FLAT_F32, "stor.elem.flat.f32", {LL_FMT_U32, LL_FMT_REG, LL_FMT_REG, LL_FMT_REG}) \
     FOR_EACH(STOR_ELEM_FLAT_X64, "stor.elem.flat.x64", {LL_FMT_U32, LL_FMT_REG, LL_FMT_REG, LL_FMT_REG}) \
@@ -219,7 +221,7 @@ enum LLArgFmt : uint8_t {
     FOR_EACH(STOR_FLD_X32, "stor.fld.x32", {LL_FMT_U32, LL_FMT_REG, LL_FMT_REG}) \
     FOR_EACH(STOR_FLD_X64, "stor.fld.x64", {LL_FMT_U32, LL_FMT_REG, LL_FMT_REG}) \
     FOR_EACH(COPYOBJ, "copyobj", {LL_FMT_U32, LL_FMT_REG, LL_FMT_REG}) \
-    FOR_EACH(SLICE_ES, "slice.es", {LL_FMT_U32, LL_FMT_REG, LL_FMT_REG}) \
+    FOR_EACH(SLICE_ES, "slice.es", {LL_FMT_U32, LL_FMT_REG, LL_FMT_REG, LL_FMT_REG}) \
     FOR_EACH(MOVE, "move", {LL_FMT_REG, LL_FMT_REG}) \
     FOR_EACH(LOAD_CONST, "load.const", {LL_FMT_CELL, LL_FMT_REG}) \
     FOR_EACH(LOAD_CONST64, "load.const64", {LL_FMT_I64, LL_FMT_REG}) \

@@ -143,8 +143,10 @@ class Runtime final : public BaseRuntime,
     void FillFlatArray(cell_t local_addr, uint32_t data_offset, uint32_t pad_bytes);
     void* GetArrayElem(SpArray* array, uint32_t index);
     Handle<SpSlice> NewSlice(SpArray* array, uint32_t index);
-    Handle<SpSlice> NewSliceEs(uint32_t data, uint32_t size);
-    Handle<SpSlice> NewFlatSlice(cell_t local_addr, const TypeDesc* td, uint32_t index);
+    // |owner| is zero, or a HeapItem address to the object being sliced.
+    Handle<SpSlice> NewSliceEs(uint32_t data, uint32_t size, uint32_t owner);
+    Handle<SpSlice> NewFlatSlice(cell_t local_addr, const TypeDesc* td, uint32_t index,
+                                 uint32_t owner);
     Handle<SpFunction> NewClosure(const TypeDesc* td, MethodInfo* method);
 
     NativeEntry* NativeAt(size_t index) { return &natives_[index]; }

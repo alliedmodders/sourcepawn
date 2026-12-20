@@ -1377,7 +1377,7 @@ Handle<SpSlice> Runtime::NewSlice(SpArray* array, uint32_t index) {
     return slice;
 }
 
-Handle<SpSlice> Runtime::NewSliceEs(uint32_t data, uint32_t size) {
+Handle<SpSlice> Runtime::NewSliceEs(uint32_t data, uint32_t size, uint32_t owner) {
     auto td = GetSliceType(GetPrimitiveType(TypeKind::Any));
     auto slice = heap_.New<SpSlice>(td);
     if (!slice)
@@ -1385,11 +1385,14 @@ Handle<SpSlice> Runtime::NewSliceEs(uint32_t data, uint32_t size) {
 
     slice->length = size;
     slice->data = data;
-    slice->owner = 0;
+    slice->owner = owner;
+    if (owner)
+        heap_.ToPhysAddr<HeapItem*>(owner)->AddRef();
     return slice;
 }
 
-Handle<SpSlice> Runtime::NewFlatSlice(cell_t local_addr, const TypeDesc* td, uint32_t index) {
+Handle<SpSlice> Runtime::NewFlatSlice(cell_t local_addr, const TypeDesc* td, uint32_t index,
+                                      uint32_t owner) {
     assert(td->IsFlatArray());
     if (index >= td->array_size()) {
         ReportOutOfBoundsError(index, td->array_size());
@@ -1402,7 +1405,9 @@ Handle<SpSlice> Runtime::NewFlatSlice(cell_t local_addr, const TypeDesc* td, uin
         return nullptr;
     slice->length = td->array_size() - index;
     slice->data = local_addr + index * td->array_elt()->element_size();
-    slice->owner = 0;
+    slice->owner = owner;
+    if (owner)
+        heap_.ToPhysAddr<HeapItem*>(owner)->AddRef();
     return slice;
 }
 
