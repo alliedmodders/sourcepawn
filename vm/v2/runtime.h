@@ -168,6 +168,7 @@ class Runtime final : public BaseRuntime,
   private:
     bool InitializeContext();
     bool InitializeGlobals();
+    bool PerformFullValidation(uint32_t method_index);
     void ClearCachedValues();
 
   private:

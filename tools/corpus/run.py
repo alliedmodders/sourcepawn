@@ -20,6 +20,15 @@ DIAGNOSE_SKIP = 1
 DIAGNOSE_QUIT = 2
 DIAGNOSE_UPDATE = 3
 
+def find_verifier(spcomp):
+    spcomp = os.path.realpath(spcomp)
+    arch = os.path.basename(os.path.dirname(spcomp))
+    objdir = os.path.dirname(os.path.dirname(os.path.dirname(spcomp)))
+    verifier = os.path.join(objdir, 'verifier', arch, 'verifier')
+    if os.path.isfile(verifier) and os.access(verifier, os.X_OK):
+        return verifier
+    return None
+
 # Tool for interacting with a .sp corpus to find behavorial differences between
 # compiler versions.
 def main():
@@ -39,7 +48,7 @@ def main():
     parser.add_argument("-j", type = int, default = 1, nargs = '?',
                         help = "Number of compile jobs; does not work with --diagnose")
     parser.add_argument("--verifier", type = str, default = None,
-                        help = "Optional verification tool for .smx files")
+                        help = "Verification tool for .smx files (auto-detected by default)")
     parser.add_argument("--collect-smx", type = str, default = None,
                         help = "Copy .smx files to the given folder")
     parser.add_argument("--log", type = str, default = None,
@@ -60,6 +69,9 @@ def main():
                         help = "Directory (relative to corpus root) to check warnings against")
 
     args = parser.parse_args()
+
+    if not args.verifier:
+        args.verifier = find_verifier(args.spcomp)
 
     if args.j is None:
         args.j = max(min(mp.cpu_count(), 24), 1)
@@ -280,7 +292,7 @@ class Runner(object):
             output_file = os.path.join(self.args_.corpus, path)
             argv = []
 
-        if ok and self.args_.verifier:
+        if ok and path.endswith('.smx') and self.args_.verifier:
             argv = [self.args_.verifier, output_file]
             ok = False
             try:
