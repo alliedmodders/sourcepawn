@@ -1468,6 +1468,9 @@ ir::Value* Semantics::CheckCastExpr(CastExpr* expr, QualType target) {
                 operand = new ir::Rvalue(operand->to<ir::Lvalue>());
                 return new ir::Cast(expr, operand, out_type);
             }
+            // We don't allow building references to heap items (yet).
+            if (to_type->isHeapItem())
+                return operand;
             return new ir::LvalueCast(expr, operand, out_type);
         }
         return new ir::Cast(expr, operand, out_type);
