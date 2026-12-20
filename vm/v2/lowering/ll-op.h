@@ -223,6 +223,7 @@ enum LLArgFmt : uint8_t {
     FOR_EACH(MOVE, "move", {LL_FMT_REG, LL_FMT_REG}) \
     FOR_EACH(LOAD_CONST, "load.const", {LL_FMT_CELL, LL_FMT_REG}) \
     FOR_EACH(LOAD_CONST64, "load.const64", {LL_FMT_I64, LL_FMT_REG}) \
+    FOR_EACH(LOAD_ZERO, "load.zero", {LL_FMT_REG}) \
     FOR_EACH(MOVE64, "move64", {LL_FMT_REG, LL_FMT_REG}) \
     FOR_EACH(LOAD_GLB_X64, "load.glb.x64", {LL_FMT_GLB_ID, LL_FMT_REG}) \
     FOR_EACH(STOR_GLB_X64, "stor.glb.x64", {LL_FMT_GLB_ID, LL_FMT_REG}) \

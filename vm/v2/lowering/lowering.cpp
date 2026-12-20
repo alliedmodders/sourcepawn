@@ -98,6 +98,13 @@ class MethodLowerer
         (emitVal(args), ...);
     }
 
+    void emit_load_const(cell_t value, VReg dest) {
+        if (value == 0)
+            emit(LL_LOAD_ZERO, dest);
+        else
+            emit(LL_LOAD_CONST, value, dest);
+    }
+
     ExprNode* popStack() {
         return ke::PopBack(&stack_);
     }
@@ -1041,7 +1048,7 @@ void MethodLowerer::LowerInstruction(OPCODE op) {
             cell_t value = reader_.read<cell_t>();
             FlushEmitStack();
             VReg dest = OffsetToVReg(offset);
-            emit(LL_LOAD_CONST, value, dest);
+            emit_load_const(value, dest);
             break;
         }
 
@@ -1944,7 +1951,7 @@ void MethodLowerer::LowerCall(uint32_t method_index, std::optional<uint8_t> argc
         uint32_t variadic_count = arg_count - expected_argc;
 
         VReg array_reg = AllocateTempCells(variadic_count + 1);
-        emit(LL_LOAD_CONST, (uint32_t)variadic_count, array_reg.index);
+        emit_load_const((cell_t)variadic_count, array_reg);
         for (uint32_t i = 0; i < variadic_count; i++) {
             VReg array_slot(array_reg.index + 1 + i, 1, false);
             emit(LL_MOVE, argv[explicit_formal_argc + i], array_slot);
@@ -2091,7 +2098,7 @@ VReg MethodLowerer::EmitNode(ExprNode* node, VReg target_reg) {
             if (node->type->IsFloat64() || node->type->IsWideInt())
                 emit(LL_LOAD_CONST64, cn->value64, dest);
             else
-                emit(LL_LOAD_CONST, cn->value, dest);
+                emit_load_const(cn->value, dest);
             return dest;
         }
 
