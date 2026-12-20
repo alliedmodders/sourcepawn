@@ -20,6 +20,7 @@
 #include "compiled-function.h"
 #include "environment.h"
 #include "md5/md5.h"
+#include "utils/utf8-helpers.h"
 #include "legacy/method-info.h"
 #include "legacy/method-verifier.h"
 #include "watchdog_timer.h"
@@ -632,42 +633,11 @@ PluginRuntime::StringToLocal(cell_t local_addr, size_t bytes, const char* source
     return SP_ERROR_NONE;
 }
 
-static inline int
-__CheckValidChar(char* c) {
-    int count;
-    int bytecount = 0;
-
-    for (count = 1; (*c & 0xC0) == 0x80; count++)
-        c--;
-
-    switch (*c & 0xF0) {
-        case 0xC0:
-        case 0xD0: {
-            bytecount = 2;
-            break;
-        }
-        case 0xE0: {
-            bytecount = 3;
-            break;
-        }
-        case 0xF0: {
-            bytecount = 4;
-            break;
-        }
-    }
-
-    if (bytecount != count)
-        return count;
-
-    return 0;
-}
-
 int
 PluginRuntime::StringToLocalUTF8(cell_t local_addr, size_t maxbytes, const char* source,
                                  size_t* wrtnbytes) {
     char* dest;
     size_t len;
-    bool needtocheck = false;
 
     if (((local_addr >= hp_) && (local_addr < sp_)) || (local_addr < 0) ||
         ((ucell_t)local_addr >= mem_size_)) {
@@ -677,18 +647,8 @@ PluginRuntime::StringToLocalUTF8(cell_t local_addr, size_t maxbytes, const char*
     if (maxbytes == 0)
         return SP_ERROR_NONE;
 
-    len = strlen(source);
     dest = (char*)(memory_ + local_addr);
-
-    if ((size_t)len >= maxbytes) {
-        len = maxbytes - 1;
-        needtocheck = true;
-    }
-
-    memmove(dest, source, len);
-    if ((dest[len - 1] & 1 << 7) && needtocheck)
-        len -= __CheckValidChar(dest + len - 1);
-    dest[len] = '\0';
+    len = CopyUTF8String(dest, maxbytes, source);
 
     if (wrtnbytes)
         *wrtnbytes = len;
