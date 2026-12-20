@@ -10,6 +10,7 @@ module = binary.Module(builder, 'utils')
 
 module.sources += [
   'pool-allocator.cpp',
+  'utf8-helpers.cpp',
 ]
 
 if module.compiler.target.platform == 'windows':

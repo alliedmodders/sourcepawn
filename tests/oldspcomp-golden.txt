@@ -865,6 +865,7 @@ regressions/type-check-reference-compound-assign-1.13.smx
 regressions/type-check-reference-compound-assign.sp
 regressions/use-global-before-def-2.sp
 regressions/use-global-before-def.sp
+regressions/utf8-truncation.sp
 sourcemod/admin-flatfile/admin-flatfile.sp
 sourcemod/adminhelp.sp
 sourcemod/adminmenu.sp
