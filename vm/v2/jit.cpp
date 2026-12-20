@@ -214,6 +214,11 @@ bool CompilerBase::CompileBlock(const LLBlock& block) {
                 EmitLoadConst(reg, val);
                 break;
             }
+            case LL_LOAD_ZERO: {
+                uint16_t reg = reader.read<uint16_t>();
+                EmitLoadConst(reg, 0);
+                break;
+            }
             case LL_LOAD_CONST64: {
                 int64_t val = reader.read<int64_t>();
                 uint16_t reg = reader.read<uint16_t>();

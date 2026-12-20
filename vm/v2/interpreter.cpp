@@ -388,6 +388,11 @@ bool Interpreter::run_internal() {
                 vregs_[dest] = val;
                 break;
             }
+            case LL_LOAD_ZERO: {
+                uint16_t dest = reader_.read<uint16_t>();
+                vregs_[dest] = 0;
+                break;
+            }
             case LL_LOAD_CONST64: {
                 int64_t val = reader_.read<int64_t>();
                 uint16_t dest = reader_.read<uint16_t>();
