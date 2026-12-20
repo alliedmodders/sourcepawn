@@ -26,8 +26,9 @@
 #include "md5/md5.h"
 #include "objects.h"
 #include "runtime-helpers.h"
+#include "v2/lowering/llcode.h"
+#include "v2/lowering/lowering.h"
 #include "v2/method-info.h"
-#include "v2/method-verifier.h"
 #include "watchdog_timer.h"
 
 namespace sp {
@@ -536,15 +537,11 @@ size_t Runtime::GetMemUsage() {
 
 bool Runtime::PerformFullValidation() {
     for (uint32_t i = 0; i < image_->rtti_methods()->row_count; i++) {
-        const smx_rtti_method* method = image_->GetMethod(i);
-        if (method->flags & kRttiMethod_Native)
-            continue;
-
         ExceptionHandler eh(env_);
 
-        MethodVerifier verifier(this, i);
-        if (!verifier.verify()) {
-            const char* name = image_->names() + method->name;
+        if (!PerformFullValidation(i)) {
+            const smx_rtti_method* rtti_method = image_->GetMethod(i);
+            const char* name = image_->names() + rtti_method->name;
             int code = SP_ERROR_FATAL;
             std::string message = "unknown error";
             if (eh.HasException()) {
@@ -558,6 +555,31 @@ bool Runtime::PerformFullValidation() {
             return false;
         }
     }
+    return true;
+}
+
+bool Runtime::PerformFullValidation(uint32_t method_index) {
+    const smx_rtti_method* rtti_method = image_->GetMethod(method_index);
+
+    RefPtr<MethodInfo> method = AcquireMethod(method_index);
+    if (!method)
+        return false;
+    if (rtti_method->flags & kRttiMethod_Native)
+        return true;
+    if (data_only_)
+        return method->Validate(this);
+    if (method->llcode())
+        return true;
+
+    ke::RefPtr<ControlFlowGraph> graph = method->BuildGraph(this);
+    if (!graph)
+        return false;
+
+    std::unique_ptr<LLCode> code = LowerMethod(graph, method.get());
+    if (!code)
+        return false;
+
+    method->set_llcode(std::move(code));
     return true;
 }
 
