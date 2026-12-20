@@ -49,6 +49,21 @@ static constexpr int kNativeStackAllowance = 8 * sizeof(intptr_t);
 // Handle<> storage is placed at the top of the pre-allocated stack area.
 static constexpr int kHandleOffset = -24;
 
+// Scratch window between |rsp| and the Handle<> slot at native call sites:
+//
+//   rbp ->  [ saved rbp          ]
+//           [ frame type + fn id ]  push r10  (enterFrame)
+//           [ saved rbx (frm)    ]  push rbx  (EmitPrologue)
+//           [                    ]  sub rsp, kNativeStackAllowance (64)
+//   rsp ->  [ scratch ...        ]
+//           [ Handle<> storage   ]  [rbp-24] == [rsp+56]
+//
+// The window is 16 (the two pushes) + kNativeStackAllowance + kHandleOffset
+// = 56 bytes. CallRtForHandleImpl spills method arguments 3 and 4 into it at
+// [rsp+32] and [rsp+40], so it must be at least 48 bytes.
+static_assert(16 + kNativeStackAllowance + kHandleOffset >= 48,
+              "argument spill area must fit below the Handle<> slot");
+
 // The caller passes the callee SpFunction on the native stack just above the
 // return address.
 static constexpr int kCalleeSlotOffset = 16;
@@ -58,8 +73,10 @@ static constexpr int kCalleeSlotOffset = 16;
 // code.
 #if defined _WIN64
 static constexpr Register HelperArgReg4 = r10;
+static constexpr Register HelperArgReg5 = r11;
 #else
 static constexpr Register HelperArgReg4 = ArgReg4;
+static constexpr Register HelperArgReg5 = ArgReg5;
 #endif
 
 void Compiler::EmitPrologue(const FrameInfo& frame) {
@@ -1502,18 +1519,27 @@ void Compiler::EmitSlice(uint16_t base_reg, uint16_t index_reg, uint16_t dest_re
     CallRtForHandle(&Runtime::NewSlice, 2, dest_reg);
 }
 
-void Compiler::EmitSliceEs(uint16_t src_reg, uint16_t dest_reg, uint32_t cells) {
+void Compiler::EmitSliceEs(uint16_t src_reg, uint16_t dest_reg, uint32_t cells,
+                           uint16_t holder_reg) {
     __ movl(ArgReg3, cells);
     __ movl(ArgReg2, RegAddr(src_reg));
-    CallRtForHandle(&Runtime::NewSliceEs, 2, dest_reg);
+    if (holder_reg == LL_INVALID_REG)
+        __ xorl(HelperArgReg4, HelperArgReg4);
+    else
+        __ movl(HelperArgReg4, RegAddr(holder_reg));
+    CallRtForHandle(&Runtime::NewSliceEs, 3, dest_reg);
 }
 
 void Compiler::EmitSliceFlat(const SliceFlatArgs& op) {
     __ movq(HelperArgReg4, RegAddr(op.index_reg));
     __ movq(ArgReg3, reinterpret_cast<intptr_t>(op.td));
     __ movl(ArgReg2, RegAddr(op.base_reg));
+    if (op.holder_reg == LL_INVALID_REG)
+        __ xorl(HelperArgReg5, HelperArgReg5);
+    else
+        __ movl(HelperArgReg5, RegAddr(op.holder_reg));
 
-    CallRtForHandle(&Runtime::NewFlatSlice, 3, op.dest_reg);
+    CallRtForHandle(&Runtime::NewFlatSlice, 4, op.dest_reg);
 }
 
 void Compiler::EmitIdxAddr(const IdxAddrArgs& op) {
@@ -1716,11 +1742,13 @@ void Compiler::EmitDecRef(Register obj_reg, std::optional<Register> save_reg,
 }
 
 void Compiler::CallRtForHandleImpl(void* method_addr, uint32_t nargs, uint16_t dest_reg) {
-    assert(nargs <= 3);
+    assert(nargs <= 4);
 
 #ifdef _WIN64
     if (nargs >= 3)
         __ movq(Operand(rsp, 32), HelperArgReg4);
+    if (nargs >= 4)
+        __ movq(Operand(rsp, 40), HelperArgReg5);
 #endif
 
 #ifdef _WIN64

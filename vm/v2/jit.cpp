@@ -703,7 +703,8 @@ bool CompilerBase::CompileBlock(const LLBlock& block) {
                 uint32_t cell_count = reader.read<uint32_t>();
                 uint16_t src_reg = reader.read<uint16_t>();
                 uint16_t dest_reg = reader.read<uint16_t>();
-                EmitSliceEs(src_reg, dest_reg, cell_count);
+                uint16_t holder_reg = reader.read<uint16_t>();
+                EmitSliceEs(src_reg, dest_reg, cell_count, holder_reg);
                 break;
             }
             case LL_SLICE_FLAT: {
