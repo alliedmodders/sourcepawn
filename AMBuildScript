@@ -33,6 +33,7 @@ class LipoEntry(object):
 def SetArchFlags(compiler):
     if compiler.like('gcc'):
         if compiler.target.arch == 'x86':
+            compiler.cflags += ['-D_FILE_OFFSET_BITS=64']
             if not compiler.like('emscripten'):
                 compiler.cflags += ['-msse']
         else:
