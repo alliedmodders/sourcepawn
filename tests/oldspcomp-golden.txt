@@ -843,6 +843,7 @@ regressions/return-string-in-ternary-1.12.smx
 regressions/return-string-in-ternary-1.13.smx
 regressions/return-string-in-ternary.sp
 regressions/scripted-invoker-array.sp
+regressions/scripted-invoker-int64.sp
 regressions/static-var-as-default-value-1.12.smx
 regressions/static-var-as-default-value-1.13.smx
 regressions/static-var-as-default-value.sp
