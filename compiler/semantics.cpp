@@ -2099,9 +2099,6 @@ auto Semantics::BindNewTarget(Expr* target) -> std::optional<CallCtor> {
     AutoErrorPos aep(target->pos());
 
     switch (target->kind()) {
-        default: {
-            return {};
-        }
         case ExprKind::SymbolExpr: {
             auto expr = target->to<SymbolExpr>();
             auto decl = expr->decl();
@@ -2129,6 +2126,9 @@ auto Semantics::BindNewTarget(Expr* target) -> std::optional<CallCtor> {
             }
             return CallCtor{mm->ctor(), nullptr};
         }
+
+        default:
+            return {};
     }
 }
 
@@ -3742,9 +3742,6 @@ ir::Value* Semantics::CoerceNull(ir::Value* expr, Type* formal) {
 
 static inline ir::Value* BuildConstantCast(ir::Constant* c, BuiltinType to_type, Type* to) {
     switch (to_type) {
-        default:
-            break;
-
         case BuiltinType::Float:
             if (c->type()->coercesToInt())
                 return new ir::Constant(c->pn(), ConstVal(to, float(c->get_cell())));
@@ -3783,6 +3780,9 @@ static inline ir::Value* BuildConstantCast(ir::Constant* c, BuiltinType to_type,
         case BuiltinType::IntPtr:
             if (c->type()->isInt() || c->type()->isInt8() || c->type()->isInt16())
                 return new ir::Constant(c->pn(), ConstVal(to, c->get_i32()));
+            break;
+
+        default:
             break;
     }
     return nullptr;

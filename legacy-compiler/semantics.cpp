@@ -1706,9 +1706,6 @@ FunctionDecl* Semantics::BindNewTarget(Expr* target) {
     AutoErrorPos aep(target->pos());
 
     switch (target->kind()) {
-        default: {
-            return nullptr;
-        }
         case ExprKind::SymbolExpr: {
             auto expr = target->to<SymbolExpr>();
             auto decl = expr->decl();
@@ -1729,6 +1726,8 @@ FunctionDecl* Semantics::BindNewTarget(Expr* target) {
             }
             return mm->ctor();
         }
+        default:
+            return nullptr;
     }
 }
 

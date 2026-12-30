@@ -345,8 +345,6 @@ ConversionKind FindConversion(Type* from, Type* to, CvtContext why) {
         return ConversionKind::None;
 
     switch (from->kind()) {
-        default:
-            break;
         case TypeKind::Builtin:
             return FindBuiltinConversion(from->builtin_type(), to, why);
 
@@ -395,6 +393,9 @@ ConversionKind FindConversion(Type* from, Type* to, CvtContext why) {
                 return ConversionKind::Illegal;
             return FindArrayConversion(from->to<ArrayType>(), other, why);
         }
+
+        default:
+            break;
     }
 
     return ConversionKind::Illegal;
