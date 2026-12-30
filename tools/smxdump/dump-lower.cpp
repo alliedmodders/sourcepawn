@@ -167,6 +167,8 @@ void DumpTool::DumpLoweredCode(uint32_t method_index) {
                 size_t nargs = 0;
 
                 switch (op) {
+                default:
+                    break;
 #define FOR_EACH_OPCODE(op_name, text, ...) \
                 case LL_##op_name: { \
                     static const LLArgFmt fmt[] = __VA_ARGS__; \

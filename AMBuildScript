@@ -143,8 +143,7 @@ class Config(object):
         cxx.cflags += [
             '-pipe',
             '-Wall',
-            '-Werror',
-            '-Wno-switch',
+            '-Werror'
         ]
         cxx.cxxflags += ['-std=c++20']
 
@@ -157,9 +156,7 @@ class Config(object):
         if have_clang or have_gcc:
             cxx.cflags += ['-fvisibility=hidden']
             cxx.cxxflags += ['-fvisibility-inlines-hidden']
-            if have_clang or (have_gcc and cxx.version >= '4.7'):
-                cxx.cxxflags += ['-Wno-delete-non-virtual-dtor']
-            if not (have_gcc and cxx.version <= 6.3):
+            if have_clang:
                 cxx.cxxflags += ['-Wno-unused-private-field']
 
         if self.enable_coverage:
@@ -177,9 +174,7 @@ class Config(object):
         # Disable some stuff we don't use, that gives us better binary
         # compatibility on Linux.
         cxx.cxxflags += [
-            '-fno-rtti',
-            '-Wno-non-virtual-dtor',
-            '-Wno-overloaded-virtual',
+            '-fno-rtti'
         ]
 
         if have_gcc:

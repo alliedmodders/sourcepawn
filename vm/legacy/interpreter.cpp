@@ -1382,6 +1382,8 @@ Interpreter::visitCompareOpF32(CompareOp op) {
     FloatCellUnion pri(regs_.pri());
     FloatCellUnion alt(regs_.alt());
     switch (op) {
+        default:
+            break;
         case CompareOp::Sgrtr:
             regs_.pri() = (pri.f32 > alt.f32);
             break;

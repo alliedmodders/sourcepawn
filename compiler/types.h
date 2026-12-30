@@ -384,8 +384,9 @@ class Type : public PoolObject
             case BuiltinType::Int16:
             case BuiltinType::Int:
                 return true;
+            default:
+                return false;
         }
-        return false;
     }
 
     void setMethodmap(MethodmapDecl* map) {

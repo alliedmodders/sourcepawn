@@ -345,6 +345,8 @@ ConversionKind FindConversion(Type* from, Type* to, CvtContext why) {
         return ConversionKind::None;
 
     switch (from->kind()) {
+        default:
+            break;
         case TypeKind::Builtin:
             return FindBuiltinConversion(from->builtin_type(), to, why);
 

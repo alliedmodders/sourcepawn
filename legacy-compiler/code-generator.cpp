@@ -571,6 +571,8 @@ void
 CodeGenerator::EmitTest(Expr* expr, bool jump_on_true, Label* target)
 {
     switch (expr->kind()) {
+        default:
+            break;
         case ExprKind::LogicalExpr:
             EmitLogicalExprTest(expr->to<LogicalExpr>(), jump_on_true, target);
             return;
@@ -1554,6 +1556,8 @@ CodeGenerator::EmitDeleteStmt(DeleteStmt* stmt)
     if (expr->lvalue()) {
         if (zap) {
             switch (v.ident) {
+                default:
+                    break;
                 case iACCESSOR:
                     // EmitRvalue() removes iACCESSOR so we store it locally.
                     accessor = v.accessor();

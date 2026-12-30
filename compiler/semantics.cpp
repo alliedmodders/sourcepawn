@@ -2099,6 +2099,9 @@ auto Semantics::BindNewTarget(Expr* target) -> std::optional<CallCtor> {
     AutoErrorPos aep(target->pos());
 
     switch (target->kind()) {
+        default: {
+            return {};
+        }
         case ExprKind::SymbolExpr: {
             auto expr = target->to<SymbolExpr>();
             auto decl = expr->decl();
@@ -2127,7 +2130,6 @@ auto Semantics::BindNewTarget(Expr* target) -> std::optional<CallCtor> {
             return CallCtor{mm->ctor(), nullptr};
         }
     }
-    return {};
 }
 
 ir::Value* Semantics::CheckEnumStructFieldAccessExpr(FieldAccessExpr* expr, ir::Value* base,
@@ -3740,6 +3742,9 @@ ir::Value* Semantics::CoerceNull(ir::Value* expr, Type* formal) {
 
 static inline ir::Value* BuildConstantCast(ir::Constant* c, BuiltinType to_type, Type* to) {
     switch (to_type) {
+        default:
+            break;
+
         case BuiltinType::Float:
             if (c->type()->coercesToInt())
                 return new ir::Constant(c->pn(), ConstVal(to, float(c->get_cell())));

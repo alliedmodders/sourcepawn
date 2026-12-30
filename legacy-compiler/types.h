@@ -275,6 +275,8 @@ class Type : public PoolObject
         if (kind_ != TypeKind::Builtin)
             return false;
         switch (builtin_type_) {
+            default:
+                break;
             case BuiltinType::Bool:
             case BuiltinType::Char:
             case BuiltinType::Int:
