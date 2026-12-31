@@ -175,6 +175,8 @@ void DumpTool::DumpLoweredCode(uint32_t method_index) {
                     break; \
                 }
                 LL_OPCODE_LIST(FOR_EACH_OPCODE)
+                default:
+                    break;
 #undef FOR_EACH_OPCODE
                 }
 

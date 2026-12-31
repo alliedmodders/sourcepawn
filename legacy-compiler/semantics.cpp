@@ -1726,8 +1726,9 @@ FunctionDecl* Semantics::BindNewTarget(Expr* target) {
             }
             return mm->ctor();
         }
+        default:
+            return nullptr;
     }
-    return nullptr;
 }
 
 bool Semantics::CheckEnumStructFieldAccessExpr(FieldAccessExpr* expr, Type* type, EnumStructDecl* root,
@@ -2497,6 +2498,9 @@ bool Semantics::CheckDeleteStmt(DeleteStmt* stmt) {
                 markusage(v.accessor()->getter(), uREAD);
             if (v.accessor()->setter())
                 markusage(v.accessor()->setter(), uREAD);
+            break;
+        
+        default:
             break;
     }
 

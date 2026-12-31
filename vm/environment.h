@@ -51,7 +51,7 @@ class PerfJitdumpFile;
 //
 // Currently, the VM is single threaded in that no more than one
 // Environment can be created per process.
-class Environment : public ISourcePawnEnvironment
+class Environment final : public ISourcePawnEnvironment
 {
   public:
     Environment();

@@ -1400,6 +1400,8 @@ Interpreter::visitCompareOpF32(CompareOp op) {
         case CompareOp::Neq:
             regs_.pri() = (pri.f32 != alt.f32);
             break;
+        default:
+            break;
     }
     return true;
 }

@@ -2126,8 +2126,10 @@ auto Semantics::BindNewTarget(Expr* target) -> std::optional<CallCtor> {
             }
             return CallCtor{mm->ctor(), nullptr};
         }
+
+        default:
+            return {};
     }
-    return {};
 }
 
 ir::Value* Semantics::CheckEnumStructFieldAccessExpr(FieldAccessExpr* expr, ir::Value* base,
@@ -3778,6 +3780,9 @@ static inline ir::Value* BuildConstantCast(ir::Constant* c, BuiltinType to_type,
         case BuiltinType::IntPtr:
             if (c->type()->isInt() || c->type()->isInt8() || c->type()->isInt16())
                 return new ir::Constant(c->pn(), ConstVal(to, c->get_i32()));
+            break;
+
+        default:
             break;
     }
     return nullptr;

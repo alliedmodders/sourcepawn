@@ -279,6 +279,8 @@ class Type : public PoolObject
             case BuiltinType::Char:
             case BuiltinType::Int:
                 return true;
+            default:
+                break;
         }
         return false;
     }

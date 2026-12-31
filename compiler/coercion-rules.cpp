@@ -393,6 +393,9 @@ ConversionKind FindConversion(Type* from, Type* to, CvtContext why) {
                 return ConversionKind::Illegal;
             return FindArrayConversion(from->to<ArrayType>(), other, why);
         }
+
+        default:
+            break;
     }
 
     return ConversionKind::Illegal;

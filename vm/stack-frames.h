@@ -208,7 +208,7 @@ class JitFrameIterator final : public InlineFrameIterator
     void* pc_;
 };
 
-class FrameIterator : public SourcePawn::IFrameIterator
+class FrameIterator final : public SourcePawn::IFrameIterator
 {
   public:
     FrameIterator();
